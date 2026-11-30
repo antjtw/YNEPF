@@ -2902,21 +2902,27 @@
       { name: "description", label: "Short description (optional)", type: "textarea", rows: 3 }
     ],
     iFields: [
-      { name: "name", label: "Name", required: true, half: true },
+      { name: "vacant", label: "This role is vacant", type: "checkbox", help: "Shows a Vacant card with an Express interest button (an email to info@) instead of a name." },
+      { name: "name", label: "Name", half: true, help: "Leave empty for a vacant role." },
       { name: "role", label: "Role", required: true, half: true, help: "For example “Finance Director” or “IPF Category I”." },
       { name: "instagram", label: "Instagram (optional)", half: true, help: "A handle or a profile link." },
-      { name: "blurb", label: "What they do (optional)", type: "textarea", rows: 3 }
+      { name: "blurb", label: "What they do (optional)", type: "textarea", rows: 3, help: "For a vacant role, a short summary of what it is." },
+      { name: "time_commitment", label: "Time it takes (vacant roles only)", type: "textarea", rows: 3, help: "Goes in the email people send when they express interest, for example “A couple of hours a month.”" }
     ],
     gSub: function (g) { return g.description; },
-    iTitle: function (p) { return p.name; },
+    iTitle: function (p) { return p.vacant || /^\s*vacant\b/i.test(p.name || "") ? "Vacant" : p.name; },
     iSub: function (p) { return [p.role, p.instagram && "@" + p.instagram].filter(Boolean).join(" · "); },
-    normalise: function (v) { v.instagram = igHandle(v.instagram); return v; },
+    normalise: function (v) {
+      v.instagram = igHandle(v.instagram);
+      if (v.vacant) { v.name = ""; v.instagram = ""; } else { v.time_commitment = ""; }          // a vacant role has no name or Instagram; the time line is only for vacant roles
+      return v;
+    },
     validate: function (v) {
+      if (!v.vacant && !String(v.name || "").trim()) return "Enter a name, or tick “This role is vacant”.";
       if (v.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(v.instagram)) return "That does not look like an Instagram handle.";
       return null;
     }
   };
-
   var FAQ = {
     title: "FAQs", slug: "faqs",
     intro: "Questions grouped by category, shown top to bottom.",

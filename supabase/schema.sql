@@ -143,6 +143,9 @@ create table if not exists public.people (
   sort_order integer not null default 0
 );
 create index if not exists people_section_idx on public.people (section_id, sort_order);
+-- A vacant role is shown as a card with no name and an "Express interest" button. time_commitment is a line about what the role involves in time, put in the email people send.
+alter table public.people add column if not exists vacant boolean not null default false;
+alter table public.people add column if not exists time_commitment text not null default '';
 
 -- ---------------------------------------------------------------------------
 -- FAQs: categories of questions

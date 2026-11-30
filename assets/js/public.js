@@ -447,6 +447,26 @@
   }
   function hash(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
 
+  // A vacant role: a card with no name and an "Express interest" link that opens an email to info@ with the role, what it involves and a few prompts.
+  var APPLY_TO = "info@ynepf.co.uk";
+  function isVacant(p) { return p.vacant === true || /^\s*vacant\b/i.test(p.name || ""); }
+  function applyHref(p) {
+    var role = String(p.role || "").trim() || "committee", lines = ["Hi,", "", "I'd like to express my interest in the " + role + " role on the YNEPF committee.", ""];
+    if (p.blurb) lines.push("About the role: " + p.blurb, "");
+    if (p.time_commitment) lines.push("What it involves: " + p.time_commitment, "");
+    lines.push("A bit about me", "Name:", "Club (if I have one):", "Any relevant experience:", "Why I think I'd be a good fit:", "", "Thanks,");
+    return "mailto:" + APPLY_TO + "?subject=" + encodeURIComponent("Interested in the " + role + " role") + "&body=" + encodeURIComponent(lines.join("\r\n"));
+  }
+  function vacantCard(p) {
+    var role = String(p.role || "").trim();
+    return el("li", { class: "person-card person-card-vacant reveal" },
+      el("span", { class: "avatar vacant", "aria-hidden": "true" }, "?"),
+      el("p", { class: "p-name" }, "Vacant"),
+      role ? el("p", { class: "p-role" }, role) : null,
+      p.blurb ? el("p", { class: "p-blurb" }, p.blurb) : null,
+      el("a", { class: "btn btn-ghost btn-sm p-apply", href: applyHref(p), "aria-label": "Express interest in the " + (role || "vacant") + " role (opens an email)" }, "Express interest"));
+  }
+
   function committee(root) {
     Promise.all([
       load("org_sections", function (t) { return t.select("*").order("sort_order"); }),
@@ -459,6 +479,7 @@
         if (s.description) root.appendChild(el("p", { class: "section-note" }, s.description));
         root.appendChild(el("ul", { class: "people-grid", role: "list" },
           people.map(function (p) {
+            if (isVacant(p)) return vacantCard(p);
             return el("li", { class: "person-card reveal" },
               el("span", { class: "avatar a" + (hash(p.name) % 5 + 1), "aria-hidden": "true" }, initials(p.name)),
               el("p", { class: "p-name" }, p.name),
