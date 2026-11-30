@@ -143,6 +143,8 @@ create table if not exists public.people (
   sort_order integer not null default 0
 );
 create index if not exists people_section_idx on public.people (section_id, sort_order);
+-- A vacant role is shown as a card with no name and an "Express interest" button (an email to info@, with the role's summary in it).
+alter table public.people add column if not exists vacant boolean not null default false;
 
 -- ---------------------------------------------------------------------------
 -- FAQs: categories of questions

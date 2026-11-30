@@ -537,12 +537,17 @@ The **Organisation** tab controls the Committee page. It has **sections** (for e
 
 | Field | What it does |
 |---|---|
-| **Name** | Required. |
+| **Name** | Required, unless the role is vacant. |
 | **Role** | Required. For example "Finance Director" or "IPF Category I". |
-| **Instagram (optional)** | A handle (`name` or `@name`) or a profile link. Shown as a link. |
-| **What they do (optional)** | A short description. |
+| **Instagram (optional)** | A handle (`name` or `@name`) or a profile link. Shown as a link. Not used for a vacant role. |
+| **What they do (optional)** | A short description. For a vacant role, a summary of what the role is and how much time it takes: it goes into the email people send. |
+| **This role is vacant** | A tick box at the bottom of the form. Tick it and the card shows **Vacant** with an **Express interest** link instead of a name. |
 
 People without a photo get a circle with their initials.
+
+### Vacant roles
+
+A vacant role is a dashed card with a **?**, the word **Vacant**, the role and its summary, and an **Express interest** link. The link opens an email to info@ynepf.co.uk with the subject "Interested in the *role* role" and a message that already contains the role's summary and prompts for the person's name, club, experience and why they would be a good fit. When someone is appointed, open the card, untick the box, and add their name.
 
 ### Reordering and removing
 

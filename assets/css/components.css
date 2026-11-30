@@ -898,3 +898,6 @@ details.ol-settings.points-info { margin: var(--space-5) 0; }
 .attach-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .attach-row .control { flex: 1 1 14rem; min-width: 10rem; }
 .attach-size { color: var(--text-muted); font-size: var(--fs-16); white-space: nowrap; }
+
+/* A vacant committee role: exactly the same card, with a ? in place of the initials and an "Express interest" link in place of the Instagram link */
+.person-card .p-apply { align-self: flex-start; margin-top: var(--space-3); margin-left: calc(-1.1em - 2px); }
