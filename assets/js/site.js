@@ -302,7 +302,7 @@
     }
     if (c.capacity) meta.appendChild(el("span", null, svg(ICONS.people), c.capacity + (c.capacity === 1 ? " space" : " spaces")));
 
-    var card = el("article", { class: "event" },
+    var card = el("article", { class: "event", id: "c-" + (c.slug || c.id) },       // so a link such as calendar#c-spring-open lands on this card
       el("div", { class: "event-head" }, el(H, null, title), tags));
     if (c.description) {
       if (opts.brief) {

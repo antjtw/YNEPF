@@ -151,8 +151,21 @@
       });
       root.appendChild(el("div", { class: "tabs", style: "margin-top:0;" }, tablist, up, past));
 
+      // #c-<slug> goes straight to that competition's card (the page builds its cards after loading, so the browser cannot do it alone).
+      function toCard(id) {
+        var card = document.getElementById(id);
+        if (!card || !up.contains(card)) return false;
+        select("upcoming");
+        Array.prototype.forEach.call(document.querySelectorAll(".event.is-linked"), function (x) { x.classList.remove("is-linked"); });
+        card.classList.add("is-linked");
+        card.setAttribute("tabindex", "-1");
+        card.scrollIntoView({ block: "start" });                 // the page's scroll padding keeps it clear of the sticky header
+        try { card.focus({ preventScroll: true }); } catch (e) { /* older browsers */ }
+        return true;
+      }
       function fromHash() {
         var m = location.hash.match(/^#(upcoming|past)(?:-(\d{4}))?$/);
+        if (!m && /^#c-/.test(location.hash) && toCard(decodeURIComponent(location.hash.slice(1)))) return;
         select(m ? m[1] : "upcoming");
         if (m && m[1] === "past" && m[2] && pastPanels[m[2]]) pickYear(m[2], false);
       }
@@ -347,8 +360,9 @@
           return;
         }
         next.forEach(function (c) {
-          var card = Y.competitionCard(c, { heading: "h3", link: "calendar.html", brief: true });
-          card.appendChild(el("a", { class: "event-chevron", href: "calendar.html", "aria-label": "View " + c.name },
+          var to = "calendar.html#c-" + encodeURIComponent(c.slug || c.id);       // lands on this competition's card
+          var card = Y.competitionCard(c, { heading: "h3", link: to, brief: true });
+          card.appendChild(el("a", { class: "event-chevron", href: to, "aria-label": "View " + c.name },
             Y.svg(Y.ICONS.chevron)));
           ev.appendChild(el("li", null, card));
         });
