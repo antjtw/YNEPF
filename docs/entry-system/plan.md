@@ -220,7 +220,7 @@ I looked at the real YNE Worlds 2026 lifting order (64 lifters) to see how you a
   | 2 (medium) | 76, 84, 84+ | 83, 93 |
   | 3 (heaviest) | | 105, 120, 120+ |
 
-  Inside a flight, lifters are ordered by weight class and then by best total, lowest first, with lifters who have no total in the first flight. The numbers above are an illustration: the real split depends on how many people enter, and keeps each flight within the limits (14 full power, or 20 including bench only).
+  Inside an ordinary flight, full power lifters come first and bench only lifters sit at the bottom. In each group lifters run by weight class (lightest first), then best total (highest first), with lifters who have no total last in their class. Inside a prime time flight the order is best GL points, highest first, whatever the weight class. The numbers above are an illustration: the real split depends on how many people enter, and keeps each flight within the limits (14 full power, or 20 including bench only).
 - **Prime time** is optional per competition. When it is on, it is **one session with two flights**: the top **14 women** and the top **14 men** by best GL points (the setting is how many of each, default 14, maximum 14 for full power). They are taken out of the other sessions.
 
 ---

@@ -28,8 +28,16 @@ function checkInvariants(input, res, opt, label) {
     assert.strictEqual(f.letter, LS.letter(expectLetter++), label + ": flight letters run A, B, C through a day and start again each day");
     assert(new Set(f.lifters.map((l) => l.sex)).size === 1, label + ": women and men are never in the same flight");
     assert(f.lifters.length <= (opt.maxPerFlight ?? 20) && f.lifters.filter((l) => l.event !== "bench_only").length <= (opt.maxFullPower ?? 14), label + ": flight within limits (" + f.lifters.length + ")");
-    const keys = f.lifters.map((l) => [l.total === null ? -1 : 0, LS.classKey(l.classLabel), l.total ?? 0]);
-    for (let i = 1; i < keys.length; i++) assert(keys[i - 1][0] < keys[i][0] || (keys[i - 1][0] === keys[i][0] && (keys[i - 1][1] < keys[i][1] || (keys[i - 1][1] === keys[i][1] && keys[i - 1][2] <= keys[i][2]))), label + ": flight order is no-total first, then class, then total");
+    if (s.prime) {
+      for (let i = 1; i < f.lifters.length; i++) assert((f.lifters[i - 1].glp ?? 0) >= (f.lifters[i].glp ?? 0), label + ": a prime time flight runs from highest to lowest GL points");
+    } else {
+      // full power first, bench only at the bottom; in each, class lightest first, then best total highest first, no total last in the class
+      const keys = f.lifters.map((l) => [l.event === "bench_only" ? 1 : 0, LS.classKey(l.classLabel), l.total === null ? 1 : 0, -(l.total ?? 0)]);
+      for (let i = 1; i < keys.length; i++) {
+        const a = keys[i - 1], b = keys[i]; let cmp = 0; for (let k = 0; k < 4 && cmp === 0; k++) cmp = a[k] - b[k];
+        assert(cmp <= 0, label + ": flight order is full power then bench only, each by class, then highest total, no total last");
+      }
+    }
     f.lifters.forEach((l, i) => assert.strictEqual(l.position, i + 1, label + ": positions run 1, 2, 3"));
   }));
   const primes = res.sessions.filter((s) => s.prime); assert(primes.length <= 1, label + ": at most one prime time session");
@@ -85,7 +93,22 @@ console.log("PASS " + runs + " different competitions all obey the rules");
   console.log("PASS flights are even and limits hold (14 full power, 20 in all)");
 }
 
-// ---- 5. weight classes stay together where they can; everyone with no total is first
+// ---- 4b. the order inside a flight, as the committee described it
+{
+  const L = (id, cls, total, event = "full_power", glp = null) => ({ id, name: id, sex: "M", classLabel: cls, event, total, glp });
+  const input = [L("52-none", "52", null), L("47-b", "47", 300), L("52-a", "52", 330), L("47-none1", "47", null), L("47-a", "47", 350), L("52-b", "52", 310), L("47-none2", "47", null),
+    L("47-bench-hi", "47", 150, "bench_only"), L("47-bench-lo", "47", 120, "bench_only"), L("52-bench-none", "52", null, "bench_only"), L("52-bench", "52", 160, "bench_only")];
+  const res = LS.build(input, O), flights = res.sessions.flatMap((s) => s.flights);
+  assert.strictEqual(flights.length, 1, "this small group is one flight");
+  assert.deepStrictEqual(flights[0].lifters.map((l) => l.id), ["47-a", "47-b", "47-none1", "47-none2", "52-a", "52-b", "52-none", "47-bench-hi", "47-bench-lo", "52-bench", "52-bench-none"],
+    "lightest class first; highest total first; no total last in the class; bench only at the bottom in the same format");
+  // prime time: highest GL first, weight class ignored
+  const P = [L("a", "47", 300, "full_power", 80), L("b", "93", 500, "full_power", 95), L("c", "66", 400, "full_power", 88), L("d", "120", 600, "full_power", 70)];
+  const pr = LS.build(P, { ...O, primeTime: { enabled: true, women: 14, men: 14 } }).sessions.find((s) => s.prime);
+  assert.deepStrictEqual(pr.flights[0].lifters.map((l) => l.id), ["b", "c", "a", "d"], "prime time runs highest to lowest GL points, whatever the class");
+  console.log("PASS flight order: class, highest total, no total last, bench only at the bottom; prime time by GL points");
+}
+// ---- 5. weight classes stay together where they can; no total is last in the class
 {
   const input = lifters(60, 21, { benchShare: 0, newShare: 0.2 });
   const res = LS.build(input, O);
@@ -93,8 +116,8 @@ console.log("PASS " + runs + " different competitions all obey the rules");
   res.sessions.forEach((s) => s.flights.forEach((f) => new Set(f.lifters.map((l) => l.sex + l.classLabel)).forEach((c) => { split[c] = (split[c] || 0) + 1; })));
   const total = Object.values(split).length, together = Object.values(split).filter((n) => n === 1).length;
   assert(together / total >= 0.5, "most weight classes sit in one flight (" + together + " of " + total + ")");
-  res.sessions.forEach((s) => s.flights.forEach((f) => { const i = f.lifters.findIndex((l) => l.total !== null); if (i > 0) assert(f.lifters.slice(0, i).every((l) => l.total === null), "no-total lifters first"); }));
-  console.log("PASS weight classes mostly stay together; no-total lifters go first");
+  res.sessions.forEach((s) => s.flights.forEach((f) => { if (s.prime) return; for (const c of new Set(f.lifters.map((l) => l.classLabel))) { const g = f.lifters.filter((l) => l.classLabel === c), i = g.findIndex((l) => l.total === null); if (i >= 0) assert(g.slice(i).every((l) => l.total === null), "no-total lifters are last in their class"); } }));
+  console.log("PASS weight classes mostly stay together; no-total lifters go last in their class");
 }
 
 // ---- 6. layout: sessions run up through the classes; days; women first or men first
