@@ -1106,7 +1106,11 @@
     var LSo = window.LiftingSort;
     view.replaceChildren(el("p", null, "Loading…"));
     Promise.all([
-      sb.from("entries").select("id,full_name,sex,event,equipment,date_of_birth,best_total_kg,best_glp,status,bp_number,club,instagram,is_guest,can_break_records,weight_classes(label),divisions(name)").eq("competition_id", c.id).in("status", ["paid", "comped"]),
+      // best_total_date only breaks ties in the sort. If the database has not been given that column yet, ask again without it.
+      (function load(withDate) {
+        return sb.from("entries").select("id,full_name,sex,event,equipment,date_of_birth,best_total_kg,best_glp," + (withDate ? "best_total_date," : "") + "status,bp_number,club,instagram,is_guest,can_break_records,weight_classes(label),divisions(name)").eq("competition_id", c.id).in("status", ["paid", "comped"])
+          .then(function (r) { return withDate && r.error && /best_total_date/.test(r.error.message || "") ? load(false) : r; });
+      })(true),
       sb.from("lifting_orders").select("*").eq("competition_id", c.id).maybeSingle(),
       sb.from("lo_sessions").select("*, lo_flights(id,letter,locked, lo_assignments(entry_id,position,locked,lot_number,reason))").eq("competition_id", c.id).order("day").order("session_no"),
       sb.from("site_settings").select("value").eq("key", "openlifter.settings").maybeSingle().then(function (r) { return r; }, function () { return {}; })
@@ -1115,7 +1119,7 @@
       var ent = {}, list = [];
       (res[0].data || []).forEach(function (e) {
         var wc = one(e.weight_classes);
-        var x = { id: e.id, name: e.full_name, sex: e.sex, classLabel: wc ? wc.label : "", ageClass: e.date_of_birth ? CAT_LABEL[catFor(e.date_of_birth, c.start_date)] : "", ageCat: e.date_of_birth ? catFor(e.date_of_birth, c.start_date) : "", dob: e.date_of_birth, equipment: e.equipment, bp: e.bp_number, club: e.club, instagram: e.instagram, guest: !!e.is_guest, divisionName: (one(e.divisions) || {}).name || "", canBreakRecords: e.can_break_records !== false, event: e.event, total: e.best_total_kg === null || e.best_total_kg === undefined ? null : Number(e.best_total_kg), glp: e.best_glp === null || e.best_glp === undefined ? null : Number(e.best_glp) };
+        var x = { id: e.id, name: e.full_name, sex: e.sex, classLabel: wc ? wc.label : "", ageClass: e.date_of_birth ? CAT_LABEL[catFor(e.date_of_birth, c.start_date)] : "", ageCat: e.date_of_birth ? catFor(e.date_of_birth, c.start_date) : "", dob: e.date_of_birth, equipment: e.equipment, bp: e.bp_number, club: e.club, instagram: e.instagram, guest: !!e.is_guest, divisionName: (one(e.divisions) || {}).name || "", canBreakRecords: e.can_break_records !== false, event: e.event, total: e.best_total_kg === null || e.best_total_kg === undefined ? null : Number(e.best_total_kg), glp: e.best_glp === null || e.best_glp === undefined ? null : Number(e.best_glp), bestDate: e.best_total_date || null };
         ent[e.id] = x; list.push(x);
       });
       var row = (res[1] && !res[1].error && res[1].data) || {};

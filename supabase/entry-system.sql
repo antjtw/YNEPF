@@ -1540,6 +1540,9 @@ end $$;
 -- qualifying standard. The job is in the waitlist Edge Function (it runs on the same timer). Functions here are for the service role,
 -- except openipf_recheck (entries team).
 -- ---------------------------------------------------------------------------
+-- The date the best total was lifted. It only breaks ties when a lifting order is sorted (the earlier date goes first).
+alter table public.entries add column if not exists best_total_date date;
+
 -- Changing the link starts the lookup again.
 create or replace function public.entries_openipf_reset() returns trigger
 language plpgsql as $$
@@ -1547,7 +1550,7 @@ begin
   if new.openipf_url is distinct from old.openipf_url then
     new.openipf_status := case when btrim(new.openipf_url) = '' then 'skipped' else 'pending' end;
     new.openipf_slug := ''; new.openipf_name := ''; new.openipf_note := ''; new.openipf_tries := 0;
-    new.best_total_kg := null; new.best_glp := null; new.openipf_checked_at := null; new.qualification := 'unknown';
+    new.best_total_kg := null; new.best_glp := null; new.best_total_date := null; new.openipf_checked_at := null; new.qualification := 'unknown';
   end if;
   return new;
 end $$;
@@ -1592,7 +1595,7 @@ begin
      order by e.paid_at nulls last limit greatest(max_rows, 1)) x), '[]'::jsonb);
 end $$;
 
--- Stores what the lookup found. p = {status: 'found' | 'not_found' | 'error', slug, name, best_total_kg, best_glp, note}
+-- Stores what the lookup found. p = {status: 'found' | 'not_found' | 'error', slug, name, best_total_kg, best_glp, best_total_date, note}
 create or replace function public.openipf_save(eid uuid, p jsonb) returns void
 language plpgsql security definer set search_path = public
 as $$
@@ -1600,7 +1603,8 @@ declare st text := p->>'status';
 begin
   if st not in ('found', 'not_found', 'error') then raise exception 'invalid:status'; end if;
   update public.entries set openipf_status = st, openipf_slug = left(coalesce(p->>'slug', ''), 120), openipf_name = left(coalesce(p->>'name', ''), 160),
-      best_total_kg = nullif(p->>'best_total_kg', '')::numeric, best_glp = nullif(p->>'best_glp', '')::numeric, openipf_note = left(coalesce(p->>'note', ''), 300),
+      best_total_kg = nullif(p->>'best_total_kg', '')::numeric, best_glp = nullif(p->>'best_glp', '')::numeric, best_total_date = nullif(p->>'best_total_date', '')::date,
+      openipf_note = left(coalesce(p->>'note', ''), 300),
       openipf_tries = case when st = 'error' then openipf_tries + 1 else 0 end, openipf_checked_at = now()
     where id = eid;
   update public.entries set qualification = public.qualification_of(eid) where id = eid;

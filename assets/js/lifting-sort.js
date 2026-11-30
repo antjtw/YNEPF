@@ -3,16 +3,19 @@
    It takes the lifters and the competition's settings and returns days, sessions and flights.
    The builder screen and the test lab both use it, and it is tested in docs/entry-system/lifting-sort.test.mjs.
 
-   The rules (from the YNEPF's own descriptions, see docs/entry-system/plan.md section 7):
-     * Women and men are never in the same flight.
+   The rules (see docs/entry-system/lifting-order-rules.md for the full list, and plan.md section 7):
+     * Women and men are in separate flights, except one merge that saves a session (below).
      * Flights hold at most 14 full power lifters, or 20 counting bench only lifters.
      * Prime time (optional) is ONE session, last (it counts in the number of sessions), with two flights: the top 14 women and the top 14 men by best GL points
-       (full power only). They are taken out of the other sessions.
-     * The rest go in sessions that run up through the weight classes, lightest first. A session has at most one women's flight
-       and one men's flight (more only if you fix the number of sessions).
-     * Inside an ordinary flight: full power lifters first, then bench only lifters at the bottom. Each group runs by weight class (lightest first),
-       then best total (highest first), with lifters who have no best total yet last in their weight class.
-     * Inside a prime time flight the weight classes do not matter: best GL points, highest first.
+       (full power only, and only lifters who have GL points). They are taken out of the other sessions. Inside a prime time flight: GL points, highest first.
+     * The rest of each sex is lined up by weight class, lightest first, and cut into flights as evenly as possible (a class is kept together where it can be).
+     * Sessions: when the number is not typed it is half the number of flights, rounded up. Every flight gets a position in its own sex's weight range, the flights
+       are lined up by that position (women first on a tie) and packed into the sessions in order, so lighter women and lighter men lift early.
+     * Merge: when the number of sessions is not typed and the number of flights is odd and at least 3, one women's flight and one men's flight may share a flight
+       to save a session. The lightest men's flight that a women's flight fits with is used, trying the lightest women's flight first.
+     * Inside an ordinary flight: full power lifters first, then bench only lifters at the bottom. Each group runs by weight class (lightest first), then best total
+       (highest first), with lifters who have no best total yet last in their weight class. Equal totals: the earlier date of best total first, then name.
+       (In a merged flight, women come before men inside each group.)
      * Flight letters run on through a day (A, B, C ...) and start again at A on the next day, as OpenLifter does.
    Nothing here touches who is locked or has been moved by hand: that is the builder's job (it passes `locked` placements in).
    ========================================================================== */
@@ -39,19 +42,27 @@
   function num(x) { return typeof x === "number" && isFinite(x) ? x : null; }
   function letter(i) { var s = ""; i = i + 1; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
   function isFP(e) { return e.event !== "bench_only"; }
+  // The date the best total was lifted ("2026-03-14"). Used only to break ties: the earlier date goes first, and a lifter with no date comes after those who have one.
+  function dateKey(x) { return typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : null; }
+  function byDate(a, b) {
+    var da = dateKey(a.bestDate), db = dateKey(b.bestDate);
+    if ((da === null) !== (db === null)) return da === null ? 1 : -1;
+    return da === db || da === null ? 0 : da < db ? -1 : 1;
+  }
 
   // The order inside an ordinary flight: full power first and bench only at the bottom; in each of those, weight class (lightest first), then best total
   // (highest first) with "no total yet" last in the class. Names break ties so the result is always the same.
   function flightOrder(a, b) {
     var ta = num(a.total), tb = num(b.total);
     if (isFP(a) !== isFP(b)) return isFP(a) ? -1 : 1;
+    if ((a.sex === "F") !== (b.sex === "F")) return a.sex === "F" ? -1 : 1;                 // only ever differs in a merged (mixed) flight
     if (classKey(a.classLabel) !== classKey(b.classLabel)) return classKey(a.classLabel) - classKey(b.classLabel);
     if ((ta === null) !== (tb === null)) return ta === null ? 1 : -1;
-    return (ta !== null ? tb - ta : 0) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
+    return (ta !== null ? tb - ta : 0) || byDate(a, b) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
   }
-  // The order inside a prime time flight: best GL points, highest first, whatever the weight class.
+  // The order inside a prime time flight: best GL points, highest first, whatever the weight class. Ties: best total, then the earlier date of best total.
   function primeOrder(a, b) {
-    return (num(b.glp) || 0) - (num(a.glp) || 0) || (num(b.total) || 0) - (num(a.total) || 0) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
+    return (num(b.glp) || 0) - (num(a.glp) || 0) || (num(b.total) || 0) - (num(a.total) || 0) || byDate(a, b) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
   }
   // Class first (so a weight class stays together, bench only lifters with their own class), and inside a class the usual order. Used to cut a sex's
   // lifters into sessions and flights; the order inside each flight is then set by flightOrder.
@@ -125,7 +136,7 @@
     if (o.primeTime.enabled) {
       [["F", "women", Math.min(o.primeTime.women, o.maxFullPower)], ["M", "men", Math.min(o.primeTime.men, o.maxFullPower)]].forEach(function (g) {
         var eligible = pool.filter(function (e) { return e.sex === g[0] && isFP(e) && num(e.glp) !== null; })
-          .sort(function (a, b) { return b.glp - a.glp || (num(b.total) || 0) - (num(a.total) || 0) || String(a.name).localeCompare(String(b.name)); });
+          .sort(primeOrder);
         var top = eligible.slice(0, g[2]);
         top.forEach(function (e, i) { e._reason = "Prime time: " + rank(i + 1) + " highest GL points among the " + g[1] + " (" + e.glp + ")"; });
         prime[g[1]] = top;
@@ -138,18 +149,47 @@
     // ---- the rest: each sex ordered by class, cut into flights
     var women = pool.filter(function (e) { return e.sex === "F"; }).sort(classThenOrder);
     var men = pool.filter(function (e) { return e.sex !== "F"; }).sort(classThenOrder);
-    var wFlights = splitIntoFlights(women, o), mFlights = splitIntoFlights(men, o);
+    var wFlights = splitIntoFlights(women, o).map(function (l) { return { sex: "F", lifters: l }; });
+    var mFlights = splitIntoFlights(men, o).map(function (l) { return { sex: "M", lifters: l }; });
     var primeSession = prime.women.length || prime.men.length ? 1 : 0;      // the sessions setting counts prime time, which is always the last session
-    var sessionCount = o.sessions ? Math.max(1, Math.floor(o.sessions) - primeSession) : Math.max(wFlights.length, mFlights.length, pool.length ? 1 : 0);
-    var wBy = distribute(wFlights, sessionCount), mBy = distribute(mFlights, sessionCount);
+    var typed = o.sessions ? Math.max(1, Math.floor(o.sessions)) : 0;
+
+    // ---- merge: an odd number of flights (3 or more) would leave a session with one flight. When the number of sessions is not typed, one women's flight
+    // and one men's flight share a flight instead, if they fit within the limits. Lightest women's flight first, and the lightest men's flight it fits with.
+    var count = wFlights.length + mFlights.length;
+    if (!typed && count >= 3 && count % 2 === 1) {
+      merge: for (var wi = 0; wi < wFlights.length; wi++) {
+        for (var mi = 0; mi < mFlights.length; mi++) {
+          if (fits(wFlights[wi].lifters.concat(mFlights[mi].lifters), o)) {
+            mFlights[mi] = { sex: "X", lifters: wFlights[wi].lifters.concat(mFlights[mi].lifters) };       // it sits where the men's flight was
+            wFlights.splice(wi, 1);
+            warnings.push("A women's flight and a men's flight were merged into one mixed flight to save a session.");
+            break merge;
+          }
+        }
+      }
+    }
+
+    // ---- put the flights into sessions. A flight's position is how far through its own sex's weight range it is (first of 3 = 17%, middle = 50%, last = 83%).
+    // All flights are lined up by position (women first on a tie, or men first if that setting is off) and packed in order, as evenly as possible.
+    var womanRank = o.womenFirst ? 0 : 1;
+    function rankOf(f) { return f.sex === "F" ? womanRank : 1 - womanRank; }
+    wFlights.forEach(function (f, i) { f.pos = (i + 0.5) / wFlights.length; });
+    mFlights.forEach(function (f, i) { f.pos = (i + 0.5) / mFlights.length; });
+    var ordinary = wFlights.concat(mFlights);
+    ordinary.forEach(function (f, i) { f.seq = i; });
+    ordinary.sort(function (a, b) { return a.pos - b.pos || rankOf(a) - rankOf(b) || a.seq - b.seq; });
+    var sessionCount = typed ? Math.max(1, typed - primeSession) : Math.ceil(ordinary.length / 2);
+    var packed = distribute(ordinary, sessionCount);
 
     var main = [];
-    for (var s = 0; s < sessionCount; s++) {
-      var pair = o.womenFirst ? [["F", wBy[s]], ["M", mBy[s]]] : [["M", mBy[s]], ["F", wBy[s]]];
-      var fl = [];
-      pair.forEach(function (p) { p[1].forEach(function (lifters) { fl.push({ sex: p[0], lifters: lifters.slice().sort(flightOrder) }); }); });
-      if (fl.length) main.push({ prime: false, flights: fl });
-    }
+    packed.forEach(function (fl, s) {
+      fl.sort(function (a, b) { return rankOf(a) - rankOf(b) || a.pos - b.pos; });         // inside a session: women's flight first (men's if that setting is off), lighter first
+      fl.forEach(function (f) { f.lifters = f.lifters.slice().sort(flightOrder); });
+      if (fl.length >= 3) warnings.push("Session " + (s + 1) + " holds " + fl.length + " flights: too few sessions typed.");
+      if (!fl.length) warnings.push("Session " + (s + 1) + " is empty: more sessions typed than flights.");
+      main.push({ prime: false, flights: fl });
+    });
     if (prime.women.length || prime.men.length) {
       var pf = [];
       var order = o.womenFirst ? [["F", prime.women], ["M", prime.men]] : [["M", prime.men], ["F", prime.women]];
@@ -182,7 +222,7 @@
             e._reason = (e.sex === "F" ? "Women" : "Men") + ", " + e.classLabel + " kg" + (isFP(e) ? "" : ", bench only, so at the bottom of the flight") +
               (num(e.total) !== null ? ", best total " + e.total + " kg" : ". No best total yet, so last in their weight class");
           }
-          if (num(e.total) === null) noTotal++;
+          if (num(e.total) === null && !sess.prime) noTotal++;
         });
         f.counts = { all: f.lifters.length, fullPower: f.lifters.filter(isFP).length };
       });
@@ -192,7 +232,7 @@
       days: days,
       sessions: main.map(function (s) {
         return { index: s.index, day: s.day, sessionNo: s.sessionNo, prime: s.prime, name: s.name,
-          flights: s.flights.map(function (f) { return { letter: f.letter, sex: f.sex, counts: f.counts, lifters: f.lifters.map(function (e) { return { id: e.id, name: e.name, sex: e.sex, classLabel: e.classLabel, event: e.event, total: num(e.total), glp: num(e.glp), position: e.position, reason: e._reason }; }) }; }) };
+          flights: s.flights.map(function (f) { return { letter: f.letter, sex: f.sex === "X" ? "mixed" : f.sex, counts: f.counts, lifters: f.lifters.map(function (e) { return { id: e.id, name: e.name, sex: e.sex, classLabel: e.classLabel, event: e.event, total: num(e.total), glp: num(e.glp), position: e.position, reason: e._reason }; }) }; }) };
       }),
       warnings: warnings,
       stats: { lifters: entries.length, sessions: main.length, flights: flightTotal }

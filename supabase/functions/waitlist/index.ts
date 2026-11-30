@@ -823,15 +823,17 @@ export function summariseResults(rows: Record<string, string>[], o: { event: str
   const wantEvent = o.event === "bench_only" ? "B" : "SBD";
   const kitOk = (k: string) => o.equipment === "equipped" ? !/^(raw|wraps)$/i.test(k) : /^(raw|wraps)$/i.test(k);
   const name = rows.length ? rows[0].Name ?? "" : "";
-  let bestTotal: number | null = null, bestGlp: number | null = null, count = 0;
+  let bestTotal: number | null = null, bestGlp: number | null = null, bestTotalDate: string | null = null, count = 0;
   for (const r of rows) {
     const d = new Date((r.Date ?? "") + "T00:00:00Z"), total = parseFloat(r.TotalKg ?? "");
     if (isNaN(d.getTime()) || d < start || d > end || r.Event !== wantEvent || !kitOk(r.Equipment ?? "") || !(total > 0)) continue;
     count++;
-    if (bestTotal === null || total > bestTotal) bestTotal = total;
+    // the date the best total was lifted (the earlier one if the same total was lifted twice): it only breaks ties when a lifting order is sorted
+    if (bestTotal === null || total > bestTotal) { bestTotal = total; bestTotalDate = r.Date; }
+    else if (total === bestTotal && bestTotalDate !== null && r.Date < bestTotalDate) bestTotalDate = r.Date;
     const g = parseFloat(r.Goodlift ?? ""); if (!isNaN(g) && (bestGlp === null || g > bestGlp)) bestGlp = g;
   }
-  return { name, bestTotal, bestGlp, count };
+  return { name, bestTotal, bestGlp, bestTotalDate, count };
 }
 
 // Looks one lifter up. status: found | not_found | error. (fetchImpl is replaceable so this can be tested.)
@@ -847,7 +849,7 @@ export async function lookupLifter(slug: string, o: { event: string; equipment: 
   const notes: string[] = [];
   if (!namesMatch(o.entryName, s.name)) notes.push(`The profile is for "${s.name}", which does not look like the entry name. Check it is the right person.`);
   if (s.count === 0) notes.push(`No ${o.event === "bench_only" ? "bench" : "full power"} ${o.equipment === "equipped" ? "equipped" : "classic"} results in the 12 months before the competition.`);
-  return { status: "found", name: s.name, best_total_kg: s.bestTotal, best_glp: s.bestGlp, note: notes.join(" ") } as const;
+  return { status: "found", name: s.name, best_total_kg: s.bestTotal, best_glp: s.bestGlp, best_total_date: s.bestTotalDate, note: notes.join(" ") } as const;
 }
 
 // Joining is limited so the list cannot be flooded: a handful of tries per address, per few minutes.

@@ -119,6 +119,11 @@ assert(es.validEntry("123e4567-e89b-12d3-a456-426614174000") && !es.validEntry("
   assert.deepStrictEqual(wl.parseCsv('a,b\n"x, y","say ""hi"""\n'), [{ a: "x, y", b: 'say "hi"' }], "quoted fields, commas and doubled quotes");
   const full = wl.summariseResults(rows, { event: "full_power", equipment: "classic", compStart: "2025-09-01" });
   assert(full.bestTotal === 635 && full.bestGlp === 133.37 && full.count === 6, "best of the last 12 months before 1 Sept 2025: " + JSON.stringify(full));
+  assert.strictEqual(full.bestTotalDate, "2025-02-22", "the date of the best total comes with it: " + JSON.stringify(full));
+  // the same total lifted twice: the earlier date is kept
+  const twice = wl.summariseResults([{ Name: "A", Date: "2025-05-01", Event: "SBD", Equipment: "Raw", TotalKg: "500", Goodlift: "90" }, { Name: "A", Date: "2025-03-01", Event: "SBD", Equipment: "Raw", TotalKg: "500", Goodlift: "88" }, { Name: "A", Date: "2025-02-01", Event: "SBD", Equipment: "Raw", TotalKg: "480", Goodlift: "85" }], { event: "full_power", equipment: "classic", compStart: "2025-09-01" });
+  assert.strictEqual(twice.bestTotalDate, "2025-03-01", "equal best totals: the earlier date");
+  assert.strictEqual(wl.summariseResults(rows, { event: "full_power", equipment: "classic", compStart: "2030-01-01" }).bestTotalDate, null, "no results, no date");
   const before = wl.summariseResults(rows, { event: "full_power", equipment: "classic", compStart: "2025-02-21" });
   assert.strictEqual(before.bestTotal, 628, "a result after the competition date (635 on 22 Feb) does not count: " + JSON.stringify(before));
   assert.strictEqual(wl.summariseResults(rows, { event: "bench_only", equipment: "classic", compStart: "2025-01-01" }).bestTotal, 135, "bench only looks at bench results");
