@@ -139,7 +139,7 @@
         el("div", { class: "field" }, el("label", { for: "n-" + id }, "First and last name"), name),
         el("div", { class: "field" }, el("label", { for: "c-" + id }, clubWord), club), otherField,
         el("div", { class: "field" }, el("label", { for: "i-" + id }, "Instagram handle (optional)"), ig),
-        el("div", { class: "field" }, el("label", { for: "u-" + id }, "OpenIPF profile link"), el("p", { class: "help" }, "We use it to find your best total and GL points. Paste your link or just your profile name, for example anthonywhite1."), url),
+        el("div", { class: "field" }, el("label", { for: "u-" + id }, "OpenIPF profile link"), el("p", { class: "help" }, "Paste your profile link from openipf.org or just add your user name. We use this to find your best total and GL points."), url),
         el("div", { class: "field" }, el("label", { for: "b-" + id }, "Membership number"), bp), el("div", { class: "actions" }, save), msg);
 
       // a request: different weight class or equipment
