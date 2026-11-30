@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X POST repos/antjtw/YNEPF/pulls:*)",
+      "Bash(gh api -X PUT repos/antjtw/YNEPF/pulls/:*)"
+    ]
+  }
+}
