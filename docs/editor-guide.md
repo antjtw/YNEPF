@@ -166,7 +166,7 @@ This is the most important feature to understand.
 
 1. Paste your entry form address into **Entry link**.
 2. Set **Entry opens** and **Entry closes** (UK time).
-3. **Before entry opens**, the competition shows "Entry not open yet" and there is **no Enter now button**. The link is hidden by the database itself, so it cannot be found by looking at the page's code.
+3. **Before entry opens**, the competition shows when entry opens (and no status tag) and there is **no Enter now button**. The link is hidden by the database itself, so it cannot be found by looking at the page's code.
 4. **At the opening time**, an **Enter now** button appears automatically.
 5. **At the closing time**, the button disappears and the competition shows "Entry closed".
 
