@@ -3442,6 +3442,17 @@ begin
   return new;
 end $$;
 
+-- The optional "name on public lists" is tidied the same way (blank stays blank).
+create or replace function public.tidy_display_name() returns trigger
+language plpgsql
+as $$
+begin
+  new.display_name := public.tidy_name(new.display_name);
+  return new;
+end $$;
+drop trigger if exists tidy_display_name on public.entries;
+create trigger tidy_display_name before insert or update of display_name on public.entries for each row execute function public.tidy_display_name();
+
 -- Every table that holds a person's typed name, so it applies however the name arrives (entry form, waiting list, volunteer form, the desk).
 do $$ declare t text; begin
   foreach t in array array['entries', 'waiting_list', 'invites', 'vol_people', 'vol_signups', 'day_passes'] loop

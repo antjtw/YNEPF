@@ -35,6 +35,17 @@ begin
   return new;
 end $$;
 
+-- The optional "name on public lists" is tidied the same way (blank stays blank).
+create or replace function public.tidy_display_name() returns trigger
+language plpgsql
+as $$
+begin
+  new.display_name := public.tidy_name(new.display_name);
+  return new;
+end $$;
+drop trigger if exists tidy_display_name on public.entries;
+create trigger tidy_display_name before insert or update of display_name on public.entries for each row execute function public.tidy_display_name();
+
 -- Every table that holds a person's typed name, so it applies however the name arrives (entry form, waiting list, volunteer form, the desk).
 do $$ declare t text; begin
   foreach t in array array['entries', 'waiting_list', 'invites', 'vol_people', 'vol_signups', 'day_passes'] loop
@@ -50,4 +61,5 @@ union all select 'invites', full_name, public.tidy_name(full_name) from public.i
 union all select 'volunteers', full_name, public.tidy_name(full_name) from public.vol_people where full_name is distinct from public.tidy_name(full_name)
 union all select 'volunteer sign-ups', full_name, public.tidy_name(full_name) from public.vol_signups where full_name is distinct from public.tidy_name(full_name)
 union all select 'day passes', full_name, public.tidy_name(full_name) from public.day_passes where full_name is distinct from public.tidy_name(full_name)
+union all select 'entries (name on public lists)', display_name, public.tidy_name(display_name) from public.entries where display_name is distinct from public.tidy_name(display_name)
 order by 1, 2;

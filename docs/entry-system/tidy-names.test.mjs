@@ -37,4 +37,7 @@ await db.exec(`update public.vol_people set full_name = 'JASON PAPADOPOULOS' whe
 assert.strictEqual((await db.query(`select full_name from public.vol_people where email = 'b@x.com'`)).rows[0].full_name, "Jason Papadopoulos", "an edited name is tidied too");
 await db.exec(`update public.vol_people set mobile = '07000' where email = 'a@x.com'`);
 assert.strictEqual((await db.query(`select full_name from public.vol_people where email = 'a@x.com'`)).rows[0].full_name, "Nathanael Anthony Das", "other updates leave the name alone");
+assert.strictEqual(await tidy("") , "", "blank stays blank (the public name is optional)");
+const dtrig = (await db.query(`select 1 from information_schema.triggers where trigger_name = 'tidy_display_name' and event_object_table = 'entries'`)).rows;
+assert(dtrig.length >= 1, "the optional public name on an entry is tidied as well");
 console.log("PASS tidy names: " + cases.length + " cases, idempotent, triggers on " + trig.length + " tables");
