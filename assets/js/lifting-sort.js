@@ -10,7 +10,9 @@
        (full power only). They are taken out of the other sessions.
      * The rest go in sessions that run up through the weight classes, lightest first. A session has at most one women's flight
        and one men's flight (more only if you fix the number of sessions).
-     * Inside a flight: weight class (lightest first), then best total (lowest first). Lifters with no best total yet go first.
+     * Inside an ordinary flight: full power lifters first, then bench only lifters at the bottom. Each group runs by weight class (lightest first),
+       then best total (highest first), with lifters who have no best total yet last in their weight class.
+     * Inside a prime time flight the weight classes do not matter: best GL points, highest first.
      * Flight letters run on through a day (A, B, C ...) and start again at A on the next day, as OpenLifter does.
    Nothing here touches who is locked or has been moved by hand: that is the builder's job (it passes `locked` placements in).
    ========================================================================== */
@@ -38,13 +40,21 @@
   function letter(i) { var s = ""; i = i + 1; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
   function isFP(e) { return e.event !== "bench_only"; }
 
-  // The order inside a flight: class, then best total ascending, with "no total yet" first. Names break ties so the result is always the same.
+  // The order inside an ordinary flight: full power first and bench only at the bottom; in each of those, weight class (lightest first), then best total
+  // (highest first) with "no total yet" last in the class. Names break ties so the result is always the same.
   function flightOrder(a, b) {
     var ta = num(a.total), tb = num(b.total);
-    if ((ta === null) !== (tb === null)) return ta === null ? -1 : 1;
-    return classKey(a.classLabel) - classKey(b.classLabel) || (ta !== null ? ta - tb : 0) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
+    if (isFP(a) !== isFP(b)) return isFP(a) ? -1 : 1;
+    if (classKey(a.classLabel) !== classKey(b.classLabel)) return classKey(a.classLabel) - classKey(b.classLabel);
+    if ((ta === null) !== (tb === null)) return ta === null ? 1 : -1;
+    return (ta !== null ? tb - ta : 0) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
   }
-  // Class first (so a weight class stays together), and inside a class the usual order. Used to cut a sex's lifters into sessions and flights.
+  // The order inside a prime time flight: best GL points, highest first, whatever the weight class.
+  function primeOrder(a, b) {
+    return (num(b.glp) || 0) - (num(a.glp) || 0) || (num(b.total) || 0) - (num(a.total) || 0) || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
+  }
+  // Class first (so a weight class stays together, bench only lifters with their own class), and inside a class the usual order. Used to cut a sex's
+  // lifters into sessions and flights; the order inside each flight is then set by flightOrder.
   function classThenOrder(a, b) {
     return classKey(a.classLabel) - classKey(b.classLabel) || flightOrder(a, b);
   }
@@ -143,7 +153,7 @@
     if (prime.women.length || prime.men.length) {
       var pf = [];
       var order = o.womenFirst ? [["F", prime.women], ["M", prime.men]] : [["M", prime.men], ["F", prime.women]];
-      order.forEach(function (p) { if (p[1].length) pf.push({ sex: p[0], lifters: p[1].slice().sort(flightOrder) }); });
+      order.forEach(function (p) { if (p[1].length) pf.push({ sex: p[0], lifters: p[1].slice().sort(primeOrder) }); });
       main.push({ prime: true, flights: pf });
     }
 
@@ -169,14 +179,15 @@
         f.lifters.forEach(function (e, i) {
           e.position = i + 1;
           if (!e._reason) {
-            e._reason = (e.sex === "F" ? "Women" : "Men") + ", " + e.classLabel + " kg" + (num(e.total) !== null ? ", best total " + e.total + " kg" : ". No best total yet, so first in the flight");
+            e._reason = (e.sex === "F" ? "Women" : "Men") + ", " + e.classLabel + " kg" + (isFP(e) ? "" : ", bench only, so at the bottom of the flight") +
+              (num(e.total) !== null ? ", best total " + e.total + " kg" : ". No best total yet, so last in their weight class");
           }
           if (num(e.total) === null) noTotal++;
         });
         f.counts = { all: f.lifters.length, fullPower: f.lifters.filter(isFP).length };
       });
     });
-    if (noTotal) warnings.push(noTotal + (noTotal === 1 ? " lifter has" : " lifters have") + " no best total yet, and " + (noTotal === 1 ? "goes" : "go") + " first in their flight.");
+    if (noTotal) warnings.push(noTotal + (noTotal === 1 ? " lifter has" : " lifters have") + " no best total yet, and " + (noTotal === 1 ? "goes" : "go") + " last in their weight class.");
     return {
       days: days,
       sessions: main.map(function (s) {
