@@ -217,7 +217,7 @@ Visitors can see up to four buttons on a competition card:
 
 Not everything on the calendar is a competition. Use **Add another event** (next to *Add competition*) for AGMs, EGMs, referee courses, committee meetings open to members, and similar.
 
-Events appear in the **same lists** as competitions, in date order, with a small **Event** tag, and archive themselves after their last day just like competitions.
+Events appear in the **same lists** as competitions, in date order, and archive themselves after their last day just like competitions.
 
 ### Event fields
 

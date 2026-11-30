@@ -286,7 +286,6 @@
     var H = opts.heading || "h2";
     var title = opts.link ? el("a", { href: opts.link }, c.name) : c.name;
     var tags = [];
-    if (c.kind === "event") tags.push(el("span", { class: "tag tag-event" }, "Event"));
     if (c.label) tags.push(el("span", { class: "tag tag-position" }, c.label));
     if (!opts.noStatus) {
       if (priorityOpen(c)) tags.push(el("span", { class: "tag tag-priority" }, "Priority entry open"));

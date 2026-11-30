@@ -305,7 +305,7 @@ news, users and more) is in [`docs/editor-guide.md`](docs/editor-guide.md).
   **Other events.** The editor's *Calendar* tab has *Add another event* next to
   *Add competition*, for AGMs, EGMs, referee courses and the like. An event has a
   title, description, location, date (and last day if it runs over several), a
-  start time and an optional end time (UK time), and shows an "Event" tag. It has
+  start time and an optional end time (UK time). It has
   no entry window, waiting list, lifting order or results link. Events sit in the
   same Upcoming and Past lists as competitions and archive themselves the same way.
   They live in the same `competitions` table with `kind = 'event'`.
