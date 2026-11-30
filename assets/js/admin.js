@@ -909,14 +909,15 @@
       function reqWords(r) { return Object.keys(r.after || {}).map(function (k) { return k + ": " + (r.before && r.before[k] ? r.before[k] + " to " + r.after[k] : r.after[k]); }).join("; "); }
       function reviewRequest(r) {
         var e = rows.filter(function (x) { return x.id === r.entry_id; })[0]; if (!e) return;
-        var cancel = r.kind === "cancel", closed = c.entry_closes && new Date(c.entry_closes) <= new Date();
+        var cancel = r.kind === "cancel", closed = c.entry_closes && new Date(c.entry_closes) <= new Date(), gone = cancel && (e.status === "cancelled" || e.status === "refunded");   // already cancelled or refunded from the desk: only the request is left to close
         sb.from("lo_assignments").select("flight_id, lo_flights(letter, lo_sessions(session_no, day))").eq("entry_id", e.id).maybeSingle().then(function (lo) {
           var fl = lo && lo.data && one(lo.data.lo_flights), ss = fl && one(fl.lo_sessions), where = fl ? "session " + (ss ? ss.session_no : "?") + ", flight " + fl.letter : "";
           openForm({
-            title: (cancel ? "Cancellation request: " : "Change request: ") + e.full_name, saveLabel: cancel ? "Approve and cancel the entry…" : "Approve", fields: [],
-            intro: reqWords(r) + "." + (r.note ? " Their note: “" + r.note + "”." : "") + (cancel ? (closed || (r.changes && r.changes.refund_possible === false) ? " Entries have closed, so no refund is due." : " Approving opens Cancel or refund so you can choose what to refund.") : " Approving makes the change and emails them.") + (where ? " They are in the lifting order (" + where + "), so it will need updating." : ""),
+            title: (cancel ? "Cancellation request: " : "Change request: ") + e.full_name, saveLabel: cancel ? (gone ? "Approve and close the request" : "Approve and cancel the entry…") : "Approve", fields: [],
+            intro: reqWords(r) + "." + (r.note ? " Their note: “" + r.note + "”." : "") + (gone ? " This entry is already cancelled, so approving just closes the request. The lifter is not emailed again." : cancel ? (closed || (r.changes && r.changes.refund_possible === false) ? " Entries have closed, so no refund is due." : " Approving opens Cancel or refund so you can choose what to refund.") : " Approving makes the change and emails them.") + (where ? " They are in the lifting order (" + where + "), so it will need updating." : ""),
             extra: [{ label: "Decline…", onclick: function () { declineRequest(r, e); } }],
             onSave: function () {
+              if (gone) { return callWaitlist({ action: "entry_request_decide", request_id: r.id, approve: true }).then(function () { toast("Request approved."); afterDialog(reload); }); }
               if (cancel) { afterDialog(function () { cancelOrRefund(e, c, reload, { reason: r.note || "Cancellation requested by the lifter", onDone: function () { return callWaitlist({ action: "entry_request_decide", request_id: r.id, approve: true }).then(function () { toast("Request approved."); }); } }); }); return Promise.resolve(); }
               return callWaitlist({ action: "entry_request_decide", request_id: r.id, approve: true }).then(function (b) {
                 var notes = []; if (b.lifting_order) notes.push(e.full_name + " is in the lifting order (session " + b.lifting_order.session_no + ", flight " + b.lifting_order.flight + "). The change is made, but the lifting order has not moved them: please update it.");
