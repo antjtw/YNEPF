@@ -324,14 +324,8 @@
   // The OpenIPF link is required whenever the competition checks a qualifying standard (a minimum GL or a qualifying total), or asks for it outright.
   function ipfRequired() { var st = ctx.settings; return st.openipf_mode === "required" || st.qualification_mode === "glp" || st.qualification_mode === "totals"; }
   // Why we ask, in words that match the standard this competition uses.
-  // The OpenIPF link: one short instruction (and why we ask), after a line about this competition's standard where there is one.
+  // The OpenIPF link: one short instruction, and why we ask, the same for every competition.
   var IPF_HELP = "Paste your profile link from openipf.org or just add your user name. We use this to find your best total and GL points.";
-  function ipfWhy() {
-    var st = ctx.settings;
-    if (st.qualification_mode === "totals") return "This competition has a qualifying total for each weight class.";
-    if (st.qualification_mode === "glp") return "This competition has a minimum of " + (st.qualification_glp || "a set number of") + " GL points.";
-    return "This competition needs your OpenIPF profile.";
-  }
   function stepLifting() {
     var allowed = allowedClasses();
     if (v.weight_class_id && !allowed.some(function (c) { return c.id === v.weight_class_id; })) v.weight_class_id = "";
@@ -342,7 +336,7 @@
       select("weight_class_id", "Weight class", classes, classes.length ? "Choose your class" : "Choose men's or women's first",
         "The weight class you intend to compete in on the day. If you miss weight on the day, you can still compete as a guest."),
       ctx.settings.openipf_mode === "hidden" && !ipfRequired() ? null : text("openipf_url", "OpenIPF profile link", ipfRequired()
-        ? { max: 300, help: ipfWhy() + " " + IPF_HELP }
+        ? { max: 300, help: IPF_HELP }
         : { optional: true, max: 300, help: IPF_HELP }),
       extrasField(),
       el("p", { class: "lede", id: "fee-line", role: "status" }, feeText())
