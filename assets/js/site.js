@@ -265,10 +265,9 @@
   }
   var STATE_TAG = {
     open: ["tag tag-open", "Entry open"],
-    closed: ["tag tag-closed", "Entry closed"],
-    full: ["tag tag-full", "Entries full"],
-    soon: ["tag tag-closed", "Entry not open yet"]
-  };
+    closed: ["tag tag-shut", "Entry closed"],
+    full: ["tag tag-full", "Entries full"]
+  };                                         // before entry opens there is no tag: the line under the description already says when it opens
 
   // Lifting orders open at /lifting/?c=<slug>. (The /lifting-order/<slug> rewrite in vercel.json gave a 404 on the Vercel preview, so links use the plain address.)
   function liftingHref(c) {
@@ -287,7 +286,6 @@
     var H = opts.heading || "h2";
     var title = opts.link ? el("a", { href: opts.link }, c.name) : c.name;
     var tags = [];
-    if (c.kind === "event") tags.push(el("span", { class: "tag tag-event" }, "Event"));
     if (c.label) tags.push(el("span", { class: "tag tag-position" }, c.label));
     if (!opts.noStatus) {
       if (priorityOpen(c)) tags.push(el("span", { class: "tag tag-priority" }, "Priority entry open"));
@@ -342,15 +340,16 @@
         results: c.openipf_url ? el("a", { href: c.openipf_url, target: "_blank", rel: "noopener",
           "aria-label": "View results on OpenIPF for " + c.name + " (opens in a new tab)" }, "View results on OpenIPF ", Y_EXT()) : null
       };
+      // The results link only ever appears on its own once the competition is over, never beside the other buttons.
       var order = state === "archived" ? ["results", "order", "entries", "rota"]
-        : state === "closed" ? ["order", "entries", "volunteer", "rota", "results"]
-        : state === "full" ? ["waitlist", "entries", "order", "volunteer", "rota", "results"]
-        : ["enter", "entries", "order", "volunteer", "rota", "results"];
-      // Only the call to action (Enter now, or Join the waiting list) is solid. Everything else is a secondary (outlined) button.
+        : state === "closed" ? ["order", "entries", "volunteer", "rota"]
+        : state === "full" ? ["waitlist", "entries", "order", "volunteer", "rota"]
+        : ["enter", "entries", "order", "volunteer", "rota"];
+      // Only the call to action (Enter now, or Join the waiting list) is solid. Most others are secondary (outlined); the volunteer rota is tertiary (text only).
       var actions = [];
       order.forEach(function (k) {
         if (!A[k]) return;
-        A[k].className = "btn " + (k === "enter" || k === "waitlist" ? "btn-primary" : "btn-secondary");
+        A[k].className = "btn " + (k === "enter" || k === "waitlist" ? "btn-primary" : k === "rota" ? "btn-ghost" : "btn-secondary");
         actions.push(A[k]);
       });
       if (actions.length) card.appendChild(el("div", { class: "event-actions" }, actions));
