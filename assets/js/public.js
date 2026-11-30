@@ -460,7 +460,7 @@
   function vacantCard(p) {
     var role = String(p.role || "").trim();
     return el("li", { class: "person-card person-card-vacant reveal" },
-      el("span", { class: "avatar vacant", "aria-hidden": "true" }, "?"),
+      el("span", { class: "avatar a" + (hash(role) % 5 + 1), "aria-hidden": "true" }, "?"),
       el("p", { class: "p-name" }, "Vacant"),
       role ? el("p", { class: "p-role" }, role) : null,
       p.blurb ? el("p", { class: "p-blurb" }, p.blurb) : null,

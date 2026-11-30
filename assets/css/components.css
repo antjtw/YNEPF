@@ -899,8 +899,5 @@ details.ol-settings.points-info { margin: var(--space-5) 0; }
 .attach-row .control { flex: 1 1 14rem; min-width: 10rem; }
 .attach-size { color: var(--text-muted); font-size: var(--fs-16); white-space: nowrap; }
 
-/* A vacant committee role: the same card, drawn as an empty place with an "Express interest" link */
-.person-card-vacant { border: 2px dashed var(--border-strong); background: var(--surface-page); box-shadow: none; }
-.person-card-vacant:hover { box-shadow: none; border-color: var(--navy-800); }
-.avatar.vacant { background: transparent; border: 2px dashed var(--border-strong); color: var(--text-muted); }
+/* A vacant committee role: exactly the same card, with a ? in place of the initials and an "Express interest" link in place of the Instagram link */
 .person-card .p-apply { align-self: flex-start; margin-top: var(--space-3); margin-left: calc(-1.1em - 2px); }
