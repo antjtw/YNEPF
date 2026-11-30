@@ -638,6 +638,8 @@ table.lifters .c-total { width: 13%; }
 table.lifters td, table.lifters th { overflow-wrap: break-word; padding-inline: var(--space-2); }
 table.lifters th:first-child, table.lifters td:first-child { padding-left: var(--space-4); }
 table.lifters thead th { overflow-wrap: normal; }
+/* The name leads. University, age class, class, GLP and total sit a size down in the softer grey (6.9:1 on white). On a phone they are already small lines under the name, with their own labels. */
+@media (min-width: 40.0625rem) { table.lifters td { font-size: var(--fs-16); color: var(--text-muted); } }
 .lo-key { margin: 0 0 var(--space-4); color: var(--text-muted); font-size: var(--fs-16); max-width: none; }
 .lo-person { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: var(--space-2); }
 .lo-name { font-weight: 700; }
