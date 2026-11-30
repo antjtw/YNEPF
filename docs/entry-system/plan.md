@@ -211,6 +211,7 @@ I looked at the real YNE Worlds 2026 lifting order (64 lifters) to see how you a
 
 **How the auto sort will order things** (your description, to be checked in the phase 2 test harness):
 
+- *(Superseded: the rules as built are in `lifting-order-rules.md`. Sessions are now half the number of flights, rounded up, and women's and men's flights are paired by their place in each weight range.)*
 - Sessions are **bands of bodyweight, going up through the competition**. Each band holds the women and the men of about the same size, in **separate flights** (women first, set per competition), so women and men are not mixed in a flight.
 - Reading your example, it would look like this:
 

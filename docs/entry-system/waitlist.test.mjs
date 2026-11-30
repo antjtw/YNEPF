@@ -204,7 +204,9 @@ ok((await setQual({ qualification: "glp", qualification_glp: 100 }, U.editor)).e
 ok((await setQual({ qualification: "glp" })).error?.includes("invalid:qualification_glp") && (await setQual({ qualification: "nonsense" })).error?.includes("invalid:qualification"), "a GL standard needs a sensible number; unknown kinds are refused");
 const setGlp = await setQual({ qualification: "glp", qualification_glp: 100 }); ok(!setGlp?.error, "set a minimum of 100 GL points: " + JSON.stringify(setGlp));
 ok((await q(`select qualification_mode m, qualification_glp::float g, openipf_mode o from public.entry_settings where competition_id = '${OI}'`))[0].m === "glp", "the standard is saved, and the link becomes required");
-await saveOi(eA, { status: "found", slug: "lifter1", name: "Agata Sitko", best_total_kg: 612.5, best_glp: 133.37, note: "" });
+await saveOi(eA, { status: "found", slug: "lifter1", name: "Agata Sitko", best_total_kg: 612.5, best_glp: 133.37, best_total_date: "2026-03-14", note: "" });
+const dateOf = async (eid) => (await q(`select best_total_date::text d from public.entries where id = '${eid}'`))[0].d;
+ok(await dateOf(eA) === "2026-03-14", "found: the date of the best total is stored");
 let ra = await oi(eA); ok(ra.s === "found" && ra.t === 612.5 && ra.g === 133.37 && ra.nm === "Agata Sitko" && ra.ql === "met", "found: best total, GL points and name stored, and 133.37 meets 100: " + JSON.stringify(ra));
 const eD = await mkOi(4); await saveOi(eD, { status: "found", slug: "lifter4", name: "Low Lifter", best_total_kg: 400, best_glp: 80 });
 ok((await oi(eD)).ql === "not_met", "80 GL points does not meet 100");
@@ -233,6 +235,7 @@ await setQual({ qualification: "none" });
 ok((await oi(eA)).ql === "unknown", "no standard: nothing to qualify against");
 // changing the link starts again
 await db.exec(`update public.entries set openipf_url = 'https://www.openipf.org/u/other' where id = '${eA}'`);
+ok(await dateOf(eA) === null, "changing the link clears the date of the best total with the rest");
 ra = await oi(eA); ok(ra.s === "pending" && ra.t === null && ra.nm === "" && ra.tr === 0, "a new link clears the old result and queues a fresh lookup");
 await db.exec(`update public.entries set openipf_url = '' where id = '${eA}'`);
 ok((await oi(eA)).s === "skipped", "removing the link skips the lookup");
