@@ -453,7 +453,6 @@
   function applyHref(p) {
     var role = String(p.role || "").trim() || "committee", lines = ["Hi,", "", "I'd like to express my interest in the " + role + " role on the YNEPF committee.", ""];
     if (p.blurb) lines.push("About the role: " + p.blurb, "");
-    if (p.time_commitment) lines.push("What it involves: " + p.time_commitment, "");
     lines.push("A bit about me", "Name:", "Club (if I have one):", "Any relevant experience:", "Why I think I'd be a good fit:", "", "Thanks,");
     return "mailto:" + APPLY_TO + "?subject=" + encodeURIComponent("Interested in the " + role + " role") + "&body=" + encodeURIComponent(lines.join("\r\n"));
   }

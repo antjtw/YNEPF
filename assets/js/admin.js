@@ -2902,19 +2902,18 @@
       { name: "description", label: "Short description (optional)", type: "textarea", rows: 3 }
     ],
     iFields: [
-      { name: "vacant", label: "This role is vacant", type: "checkbox", help: "Shows a Vacant card with an Express interest button (an email to info@) instead of a name." },
       { name: "name", label: "Name", half: true, help: "Leave empty for a vacant role." },
       { name: "role", label: "Role", required: true, half: true, help: "For example “Finance Director” or “IPF Category I”." },
       { name: "instagram", label: "Instagram (optional)", half: true, help: "A handle or a profile link." },
-      { name: "blurb", label: "What they do (optional)", type: "textarea", rows: 3, help: "For a vacant role, a short summary of what it is." },
-      { name: "time_commitment", label: "Time it takes (vacant roles only)", type: "textarea", rows: 3, help: "Goes in the email people send when they express interest, for example “A couple of hours a month.”" }
+      { name: "blurb", label: "What they do (optional)", type: "textarea", rows: 3, help: "For a vacant role, a short summary of what it is and how much time it takes. It goes in the email people send." },
+      { name: "vacant", label: "This role is vacant", type: "checkbox", help: "Shows a Vacant card with an Express interest button (an email to info@) instead of a name." }
     ],
     gSub: function (g) { return g.description; },
     iTitle: function (p) { return p.vacant || /^\s*vacant\b/i.test(p.name || "") ? "Vacant" : p.name; },
     iSub: function (p) { return [p.role, p.instagram && "@" + p.instagram].filter(Boolean).join(" · "); },
     normalise: function (v) {
       v.instagram = igHandle(v.instagram);
-      if (v.vacant) { v.name = ""; v.instagram = ""; } else { v.time_commitment = ""; }          // a vacant role has no name or Instagram; the time line is only for vacant roles
+      if (v.vacant) { v.name = ""; v.instagram = ""; }          // a vacant role has no name or Instagram
       return v;
     },
     validate: function (v) {
