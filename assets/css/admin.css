@@ -179,19 +179,21 @@ body.dragging-lifter { user-select: none; cursor: grabbing; }
   .lab-table, .lab-table tbody { display: block; width: 100%; }
   .lab-flight .lab-table:has(.grip) th:nth-child(n) { width: auto; }                 /* the desktop column widths are for the header row; the name cell must not inherit one */
   .lab-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .lab-table tbody tr { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); }
+  .lab-table tbody tr { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto; align-items: stretch; column-gap: var(--space-2); padding: 0 var(--space-3) 0 0; }
   .lab-table tbody tr + tr { box-shadow: inset 0 1px 0 var(--navy-50); }
   .lab-table tbody tr + tr > * { box-shadow: none; }
   .lab-table td, .lab-table th { padding: 0; }
   .lab-table td:not(.grip-cell):not(.lot-cell) { display: none; }
-  .lab-table td.grip-cell { display: block; grid-column: 1; width: auto; }
+  /* The handle's picture sits level with the name, but the button is the whole height of the row, so there is a big target to grab. */
+  .lab-table td.grip-cell { display: flex; grid-column: 1; width: auto; }
+  .lab-table td.grip-cell .grip { width: 100%; height: auto; min-height: 3rem; border-radius: 0; place-items: start center; align-content: start; padding-top: calc(var(--space-2) + 0.17rem); }
   .lab-table th[scope="row"] { display: block; grid-column: 2; white-space: normal; background: transparent; padding: var(--space-2) 0; }
   .lab-table .lo-line { display: flex; align-items: baseline; gap: var(--space-2); }
   .lab-table .lo-pos { display: inline-block; flex: none; min-width: 1.5rem; color: var(--text-muted); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .lab-table .lo-nm { font-weight: 700; color: var(--text-heading); overflow-wrap: anywhere; }
   .lab-table .lo-meta { display: block; margin-top: 2px; padding-left: calc(1.5rem + var(--space-2)); color: var(--text-muted); font-size: 0.9rem; line-height: 1.35; }
   .lab-unplaced .lab-table .lo-meta { padding-left: 0; }
-  .lab-table td.lot-cell { display: block; grid-column: 3; justify-self: end; padding: 0.1rem 0.6rem; border-radius: var(--radius-pill); background: var(--navy-100); color: var(--text-heading); font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .lab-table td.lot-cell { display: block; grid-column: 3; justify-self: end; align-self: start; margin-top: calc(var(--space-2) + 0.1rem); padding: 0.1rem 0.6rem; border-radius: var(--radius-pill); background: var(--navy-100); color: var(--text-heading); font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
   .lab-table td.lot-cell::before { content: "Lot "; font-weight: 600; color: var(--text-muted); }
   .lab-table td.lot-none { display: none; }
   /* the drop line and the "just moved" flash go on the whole row, because its cells are laid out in a grid */
