@@ -330,6 +330,22 @@ details.ol-settings ~ .callout { margin-top: var(--space-4); max-width: none; }
 }
 @media (max-width: 40rem) { table.table-cards td, table.table-cards th { overflow-wrap: anywhere; } }
 
+/* The competitions list on a phone: one card per competition. Name and tags, then where, then when, then the entry status as a coloured pill, then Edit.
+   (The generic card layout put a label beside some values and above others, and squeezed the title.) */
+@media (max-width: 40rem) {
+  .admin-table.cal-table.table-cards tr { gap: var(--space-2); padding: var(--space-4); }
+  .admin-table.cal-table.table-cards th[scope="row"] { width: auto; font-size: 1.1rem; line-height: 1.3; overflow-wrap: normal; }
+  .admin-table.cal-table.table-cards th[scope="row"] small { margin-top: var(--space-1); font-size: 0.95rem; }
+  .admin-table.cal-table.table-cards td.cal-date, .admin-table.cal-table.table-cards td.cal-entry { display: block; grid-column: 1 / -1; font-variant-numeric: normal; }
+  .admin-table.cal-table.table-cards td.cal-date::before, .admin-table.cal-table.table-cards td.cal-entry::before { display: none; }
+  .admin-table.cal-table.table-cards td.cal-date { color: var(--text-heading); font-weight: 600; }
+  .admin-table.cal-table.table-cards td.cal-date small { display: inline; margin: 0; color: inherit; font-size: inherit; font-weight: inherit; }
+  .admin-table.cal-table.table-cards td.cal-date small::before { content: ", "; }
+  .admin-table.cal-table.table-cards td.cal-entry small { margin-top: var(--space-1); }
+  .admin-table.cal-table.table-cards td.cal-entry .tag { margin-bottom: var(--space-1); }
+  .admin-table.cal-table.table-cards td.cal-none { display: none; }
+}
+
 /* Text straight after a row of buttons gets room to breathe. */
 .actions + .help, .actions + p.help { margin-top: var(--space-3); }
 .table-scroll + .actions { margin-top: var(--space-4); }

@@ -346,6 +346,7 @@
   // entered once) and Entries (who has entered). Routes: #competitions, #competitions/new, #competitions/new-event,
   // #competitions/<id>, #competitions/<id>/entries.
   var STATE_LABEL = { archived: "Past", open: "Entry open", closed: "Entry closed", full: "Entries full", soon: "Entry not open yet", none: "No entry set" };
+  var STATE_PILL = { open: "tag tag-open", full: "tag tag-full", closed: "tag tag-shut", soon: "tag tag-closed" };      // the same colours as the public calendar
   var ENTRY_ERRORS = {
     "invalid:events": "Choose at least one event.", "invalid:equipment": "Choose at least one kind of equipment.",
     "invalid:hold_minutes": "The hold must be between 5 and 30 minutes.", "invalid:offer_window_hours": "A waiting list offer must last between 1 and 168 hours.", "invalid:qualification_glp": "Enter the minimum GL points, a number above 0.", "invalid:qualifying_class": "One of the qualifying total lines uses a weight class we do not have. Check the classes, like M 83 or F 63.", "invalid:qualifying_total": "Each qualifying total must be a number of kg above 0.", "invalid:priority_hours": "Priority entry must start between 1 and 336 hours before general entry.", "invalid:guest_delay_days": "Guest entry delay must be between 0 and 90 days.",
@@ -470,8 +471,8 @@
         return el("tr", null,
           el("th", { scope: "row" }, el("a", { href: "#competitions/" + c.id }, c.name), c.kind === "event" ? [" ", el("span", { class: "tag tag-event" }, "Event")] : null, !c.published ? [" ", el("span", { class: "tag tag-position" }, "Draft")] : null,
             c.venue_name ? el("small", null, c.venue_name) : null),
-          el("td", null, Y.dateRange(c.start_date, c.end_date), Y.timeRange(c) ? el("small", null, Y.timeRange(c)) : null),
-          el("td", null, c.kind === "event" ? "—" : STATE_LABEL[st],
+          el("td", { class: "cal-date" }, Y.dateRange(c.start_date, c.end_date), Y.timeRange(c) ? el("small", null, Y.timeRange(c)) : null),
+          el("td", { class: c.kind === "event" ? "cal-entry cal-none" : "cal-entry" }, c.kind === "event" ? "—" : STATE_PILL[st] ? el("span", { class: STATE_PILL[st] }, STATE_LABEL[st]) : STATE_LABEL[st],
             Y.entryWindow(c) ? el("small", null, Y.entryWindow(c)) : null,
             online ? el("small", null, taken(c) + " of " + (c.capacity || "?") + " places taken (online entry)") : null),
           el("td", { class: "col-actions" }, actions));
