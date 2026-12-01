@@ -67,6 +67,10 @@
     });
 
     var save = el("button", { class: "btn " + (opt.danger ? "btn-danger-solid" : "btn-primary"), type: "submit" }, opt.saveLabel || "Save");
+    // A slow save (such as emailing a whole lifting order) can say what it is doing: onSave(values, ui) calls ui.say("...").
+    var statusLine = el("p", { class: "help dialog-status", role: "status", "aria-live": "polite", hidden: true });
+    var ui = { say: function (t) { statusLine.textContent = t || ""; statusLine.hidden = !t; } };
+    form.appendChild(statusLine);
     form.appendChild(el("div", { class: "dialog-actions" }, save,
       el("button", { class: "btn btn-secondary", type: "button", onclick: function () { dlg.close(); } }, "Cancel"),
       (opt.extra || []).map(function (x) { return el("button", { class: "btn btn-ghost", type: "button", onclick: function () { dlg.addEventListener("close", function after() { dlg.removeEventListener("close", after); x.onclick(); }); dlg.close(); } }, x.label); })));         // run it once this dialog has finished closing, so a dialog it opens is not wiped by the close
@@ -92,8 +96,8 @@
       var problem = opt.validate && opt.validate(out);
       if (problem) return fail(problem);
       save.disabled = true;
-      Promise.resolve(opt.onSave(out)).then(function () { dlg.close(); })
-        .catch(function (err) { fail(friendly(err)); })
+      Promise.resolve(opt.onSave(out, ui)).then(function () { dlg.close(); })
+        .catch(function (err) { ui.say(""); fail(friendly(err)); })
         .then(function () { save.disabled = false; });
     });
     function fail(msg, focusEl) {
@@ -379,7 +383,7 @@
     sb.from("competitions").select("*").eq("id", args[0]).maybeSingle().then(function (res) {
       var c = ok(res);
       if (!c) return panel.replaceChildren(panelHead("Not found"), el("p", null, "That item no longer exists."), backLink());
-      renderEditor(panel, c, c.kind === "event" ? "event" : "competition", args[1] === "entries" ? "entries" : args[1] === "volunteers" ? "volunteers" : args[1] === "lifting" ? "lifting" : args[1] === "discounts" ? "discounts" : args[1] === "money" ? "money" : args[1] === "extras" ? "extras" : args[1] === "waiting" ? "waiting" : args[1] === "results" ? "results" : "details");
+      renderEditor(panel, c, c.kind === "event" ? "event" : "competition", args[1] === "entries" ? "entries" : args[1] === "volunteers" ? "volunteers" : args[1] === "lifting" ? "lifting" : args[1] === "lifting-done" ? "lifting-done" : args[1] === "discounts" ? "discounts" : args[1] === "money" ? "money" : args[1] === "extras" ? "extras" : args[1] === "waiting" ? "waiting" : args[1] === "results" ? "results" : "details");
     }).catch(function (e) { panel.replaceChildren(el("p", { class: "form-error" }, friendly(e)), backLink()); });
   }
 
@@ -584,7 +588,7 @@
     if (!isNew && !isEvent) {
       var tabs = el("nav", { class: "admin-tabs subtabs", "aria-label": c.name }, el("a", { href: "#competitions/" + c.id, "aria-current": tab === "details" ? "page" : null }, "Details"));
       if (canEntry()) tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/entries", "aria-current": tab === "entries" ? "page" : null }, "Entries"));
-      if (canEntry() && c.entry_method === "yne") tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/lifting", "aria-current": tab === "lifting" ? "page" : null }, "Lifting order"));
+      if (canEntry() && c.entry_method === "yne") tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/lifting", "aria-current": tab === "lifting" || tab === "lifting-done" ? "page" : null }, "Lifting order"));
       if (canEntry() && c.entry_method === "yne") tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/waiting", "aria-current": tab === "waiting" ? "page" : null }, "Waiting list"));
       if (canEntry() && c.entry_method === "yne") tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/volunteers", "aria-current": tab === "volunteers" ? "page" : null }, "Volunteers"));
       if (canEntry()) tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/discounts", "aria-current": tab === "discounts" ? "page" : null }, "Codes and links"));
@@ -598,6 +602,7 @@
     if (tab === "waiting" && !isNew && !isEvent) return renderWaitingTab(view, c);
     if (tab === "volunteers" && !isNew && !isEvent) return renderVolunteersTab(view, c);
     if (tab === "lifting" && !isNew && !isEvent) return renderLiftingTab(view, c);
+    if (tab === "lifting-done" && !isNew && !isEvent) return renderLiftingDone(view, c);
     if (tab === "discounts" && !isNew && !isEvent) return renderDiscountsTab(view, c);
     if (tab === "extras" && !isNew && !isEvent) return renderExtrasTab(view, c);
     if (tab === "money" && !isNew && !isEvent) return renderMoneyTab(view, c);
@@ -1103,6 +1108,59 @@
   // ---- Lifting order: sort the entered lifters into days, sessions and flights, then adjust by hand -------------------------------
   // The auto sort is in assets/js/lifting-sort.js. This screen runs it on the competition's real entries, lets the team move lifters
   // between flights (a "Move to" menu, and up and down), and saves the arrangement. Nothing here is public yet.
+  // What the confirmation page shows, handed over just before it opens (if the page is reloaded it reads the saved order instead).
+  var liftingDone = null;
+  function goLiftingDone(c, info) { liftingDone = Object.assign({ id: c.id }, info); go("#competitions/" + c.id + "/lifting-done"); }
+
+  // Emails the lifters in a published order, from the competitions address. Resolves with { kind, sent, failed }. One email at a time, so a big order takes a minute or so.
+  function shareLiftingOrderCall(competitionId) {
+    return sb.auth.getSession().then(function (g) {
+      var token = g.data && g.data.session && g.data.session.access_token;
+      return fetch((window.YNEPF_CONFIG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/waitlist", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.YNEPF_CONFIG.supabaseAnonKey || "", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "share_lifting_order", competition_id: competitionId }) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) throw new Error(b.error === "not_published" ? "Publish the lifting order first." : b.error === "closed" ? "Entries have closed, so only the final order can be emailed. Use Finalise lifting order." : b.error === "not_allowed" ? "You do not have permission to do that." : "The email function did not answer. Check that it has been updated in Supabase."); return b; }); });
+  }
+
+  // The page after publishing or finalising: what happened, what happens next, and where to go from here.
+  function renderLiftingDone(view, c) {
+    view.replaceChildren(el("p", null, "Loading…"));
+    sb.from("lifting_orders").select("status,published_as,final_at,shared_at,shared_as,shared_count").eq("competition_id", c.id).maybeSingle().then(function (r) {
+      var row = (r && !r.error && r.data) || {}, d = liftingDone && liftingDone.id === c.id ? liftingDone : {};
+      var back = el("a", { class: "btn btn-secondary", href: "#competitions/" + c.id + "/lifting" }, "Back to the lifting order");
+      if (row.status !== "published") {
+        view.replaceChildren(el("section", { class: "panel" }, el("h2", { style: "margin-top:0" }, "This lifting order is not published"), el("p", null, "Nothing has been published, so there is nothing to confirm."), el("div", { class: "actions" }, back)));
+        return;
+      }
+      var isFinal = !!row.final_at || d.kind === "final", closed = !!c.entries_closed_manually || (!!c.entry_closes && new Date(c.entry_closes) <= new Date());
+      var lifters = function (n) { return n + (n === 1 ? " lifter" : " lifters"); };
+      var when = function (iso) { return new Date(iso).toLocaleDateString("en-GB", { timeZone: Y.TZ, dateStyle: "long" }); };
+      var title = d.resent ? "Final lifting order sent again" : isFinal ? "Final lifting order published" : "Lifting order published";
+      var lines = [el("li", null, "It is on the website now as the " + (isFinal ? "final" : "provisional") + " lifting order, without lot numbers. Anyone can see it.")];
+      var problem = null;
+      if (d.emailed) lines.push(el("li", null, "Emailed the " + d.emailed.kind + " order to " + lifters(d.emailed.sent) + (d.emailed.failed ? ". " + d.emailed.failed + " could not be sent." : ".")));
+      else if (d.emailError) problem = d.emailError;
+      else if (row.shared_at) lines.push(el("li", null, "Last emailed to " + lifters(row.shared_count || 0) + " as the " + row.shared_as + " order on " + when(row.shared_at) + "."));
+      else lines.push(el("li", null, "No email has been sent."));
+      lines.push(el("li", null, "Saving changes updates the published page straight away. Saving never emails anyone."));
+      if (!isFinal) lines.push(el("li", null, closed ? "Entries have closed. Use Finalise lifting order to publish the final order and email it." : "Lifters are emailed automatically when entries close. Then Finalise lifting order sends the final order."));
+      var panel = el("section", { class: "success-panel", role: "status", tabindex: "-1", "aria-labelledby": "lo-done-h" }, el("h2", { id: "lo-done-h" }, title), el("p", null, d.emailed ? "Lifters have been emailed." : problem ? "Published, but the email did not send." : "It is live."), el("ul", null, lines));
+      var kids = [panel];
+      if (problem) {
+        var retry = el("button", { type: "button", class: "btn btn-secondary" }, "Email the lifters again"), say = el("p", { class: "help", role: "status", "aria-live": "polite" });
+        retry.addEventListener("click", function () {
+          retry.disabled = true; say.textContent = "Emailing the lifters. This takes about a minute, so please keep this page open.";
+          shareLiftingOrderCall(c.id).then(function (b) { goLiftingDone(c, { kind: isFinal ? "final" : "published", emailed: b }); if ((location.hash || "").indexOf("lifting-done") >= 0) renderLiftingDone(view, c); })
+            .catch(function (e) { say.textContent = ""; retry.disabled = false; toast(friendly(e), "error"); });
+        });
+        kids.push(el("div", { class: "form-error", role: "alert", style: "margin-top:var(--space-4);max-width:var(--measure)" }, el("p", { style: "margin:0 0 var(--space-3)" }, "The email did not send. " + problem), retry, say));
+      }
+      kids.push(el("div", { class: "actions", style: "margin-top:var(--space-5)" },
+        el("a", { class: "btn btn-primary", href: "../lifting/?c=" + encodeURIComponent(c.slug || c.id), target: "_blank", rel: "noopener" }, "View the lifting order ", el("span", { class: "visually-hidden" }, "(opens in a new tab)")),
+        back, el("a", { class: "btn btn-ghost", href: "#competitions" }, "Back to the calendar")));
+      view.replaceChildren.apply(view, kids);
+      panel.focus();
+    }).catch(function (e) { view.replaceChildren(el("p", { class: "form-error" }, friendly(e))); });
+  }
+
   function renderLiftingTab(view, c) {
     var LSo = window.LiftingSort;
     view.replaceChildren(el("p", null, "Loading…"));
@@ -1498,19 +1556,14 @@
       }
       // Emails the lifters in the order, from the competitions address. Resolves with { kind, sent, failed }.
       function emailLifters() {
-        return sb.auth.getSession().then(function (g) {
-          var token = g.data && g.data.session && g.data.session.access_token;
-          return fetch((window.YNEPF_CONFIG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/waitlist", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.YNEPF_CONFIG.supabaseAnonKey || "", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "share_lifting_order", competition_id: c.id }) });
-        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) throw new Error(b.error === "not_published" ? "Publish the lifting order first." : b.error === "closed" ? "Entries have closed, so only the final order can be emailed. Use Finalise lifting order." : b.error === "not_allowed" ? "You do not have permission to do that." : "The email function did not answer. Check that it has been updated in Supabase."); return b; }); })
-          .then(function (b) { row.shared_at = new Date().toISOString(); row.shared_as = b.kind; row.shared_count = b.sent; return b; });
+        return shareLiftingOrderCall(c.id).then(function (b) { row.shared_at = new Date().toISOString(); row.shared_as = b.kind; row.shared_count = b.sent; return b; });
       }
-      function sentToast(b) { toast("Emailed the " + b.kind + " lifting order to " + lifters(b.sent) + (b.failed ? ", and " + b.failed + " could not be sent" : "") + "."); }
       function doPublish(email) {
         busy(true);
         return publishCall(true).then(function () {
           pubStatus();
-          if (!email) { toast("Lifting order published."); return; }
-          return emailLifters().then(function (b) { pubStatus(); sentToast(b); });
+          if (!email) { goLiftingDone(c, { kind: "published" }); return; }
+          return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "published", emailed: b }); });
         }).catch(function (e) { toast(friendly(e), "error"); pubStatus(); }).then(function () { busy(false); });
       }
       function publish() {
@@ -1530,7 +1583,15 @@
         openForm({ title: "Publish the lifting order", fields: [], saveLabel: "Publish and email " + lifters(n),
           intro: "Publishing puts the order on the website, without lot numbers. You can also email the provisional order to the " + lifters(n) + " in it. It may still change while entries are open.",
           extra: [{ label: "Publish without emailing", onclick: function () { doPublish(false); } }],
-          onSave: function () { return publishCall(true).then(function () { pubStatus(); return emailLifters().then(function (b) { pubStatus(); sentToast(b); }).catch(function (e) { toast("Published, but the email did not send: " + friendly(e) + " Unpublish and publish again to try once more.", "error"); }); }); } });
+          onSave: function (v, ui) {
+            ui.say("Publishing…");
+            return publishCall(true).then(function () {
+              pubStatus();
+              ui.say("Published. Now emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open.");
+              return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "published", emailed: b }); })
+                .catch(function (e) { goLiftingDone(c, { kind: "published", emailError: friendly(e) }); });
+            });
+          } });
       }
       function finalise() {
         if (!closed) { toast("Entries have not closed yet, so the order cannot be finalised.", "error"); return; }
@@ -1539,12 +1600,18 @@
         var n = lifterCount();
         openForm({ title: isFinal ? "Send the final lifting order again" : "Finalise the lifting order", fields: [], saveLabel: (isFinal ? "Send to " : "Finalise and email ") + lifters(n),
           intro: (isFinal ? "The order is already final. This emails it again to the " + lifters(n) + " in it." : (published ? "" : "It is not published yet, so this publishes it. ") + "Entries have closed. This marks the lifting order as final and emails it to the " + lifters(n) + " in it, from the competitions address. After this, no more changes should be made."),
-          onSave: function () {
+          onSave: function (v, ui) {
+            ui.say(isFinal ? "Emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open." : "Finalising…");
+            var wasFinal = isFinal;
             var first = isFinal ? Promise.resolve() : sb.rpc("lifting_order_finalise", { c: c.id }).then(function (r) {
               if (r.error) throw new Error(/invalid:not_closed/.test(r.error.message || "") ? "Entries have not closed yet." : /invalid:empty_order/.test(r.error.message || "") ? "There is nothing saved to publish. Save the order first." : /forbidden/.test(r.error.message || "") ? "You do not have permission to do that." : friendly(r.error));
               published = true; isFinal = true; row.status = "published"; row.published_as = "final"; row.final_at = new Date().toISOString();
             });
-            return first.then(function () { pubStatus(); return emailLifters().then(function (b) { pubStatus(); sentToast(b); }).catch(function (e) { toast("Marked final, but the email did not send: " + friendly(e) + " Use Send the final order again.", "error"); }); });
+            return first.then(function () {
+              pubStatus(); ui.say("Marked final. Now emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open.");
+              return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "final", resent: wasFinal, emailed: b }); })
+                .catch(function (e) { goLiftingDone(c, { kind: "final", resent: wasFinal, emailError: friendly(e) }); });
+            });
           } });
       }
       var pubBtn = el("button", { type: "button", class: "btn btn-primary", onclick: publish }, "Publish"), unpubBtn = iconBtn("Unpublish", '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', publish);
