@@ -779,7 +779,7 @@
   // Spend your own points: an emailed one-time code proves the address is yours, then points become a £20 discount code (4 points each).
   // Priority entry needs nothing here: it arrives by email by itself, and costs 1 point when the entry is confirmed.
   function spendPoints() {
-    var CFG = window.YNEPF_CONFIG || {}, email = el("input", { type: "email", id: "sp-email", autocomplete: "email", required: true }), code = el("input", { type: "text", id: "sp-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
+    var CFG = window.YNEPF_CONFIG || {}, email = el("input", { type: "email", id: "sp-email", autocomplete: "email", required: true }), code = el("input", { type: "text", id: "sp-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7" });
     var msg = el("p", { role: "status", "aria-live": "polite", class: "help form-status" }), step2 = el("div", { hidden: "" }), step3 = el("div", { hidden: "" });
     function post(action, payload) {
       return fetch((CFG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/waitlist", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseAnonKey || "", Authorization: "Bearer " + (CFG.supabaseAnonKey || "") },
