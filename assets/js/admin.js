@@ -1109,8 +1109,22 @@
   // The auto sort is in assets/js/lifting-sort.js. This screen runs it on the competition's real entries, lets the team move lifters
   // between flights (a "Move to" menu, and up and down), and saves the arrangement. Nothing here is public yet.
   // What the confirmation page shows, handed over just before it opens (if the page is reloaded it reads the saved order instead).
-  var liftingDone = null;
+  var liftingDone = null, liftingDoneView = null;
   function goLiftingDone(c, info) { liftingDone = Object.assign({ id: c.id }, info); go("#competitions/" + c.id + "/lifting-done"); }
+  function refreshLiftingDone() { if (liftingDoneView && liftingDoneView.view.isConnected) renderLiftingDone(liftingDoneView.view, liftingDoneView.c, true); }
+  // Opens the confirmation page straight away and sends the emails in the background, one at a time (about a minute for a big order). The page updates itself when
+  // they are done; if the editor has moved on by then, a message says how it went.
+  function startSharing(c, info) {
+    var d = liftingDone = Object.assign({ id: c.id, sending: true }, info), target = "#competitions/" + c.id + "/lifting-done";
+    if (location.hash === target) refreshLiftingDone(); else go(target);
+    return shareLiftingOrderCall(c.id).then(function (b) { d.sending = false; d.emailed = b; return b; })
+      .catch(function (e) { d.sending = false; d.emailError = friendly(e); })
+      .then(function () {
+        if (liftingDoneView && liftingDoneView.view.isConnected && liftingDone === d) refreshLiftingDone();
+        else if (d.emailed) toast("Emailed the " + d.emailed.kind + " lifting order to " + d.emailed.sent + (d.emailed.sent === 1 ? " lifter" : " lifters") + (d.emailed.failed ? ", and " + d.emailed.failed + " could not be sent" : "") + ".");
+        else toast("The lifting order is published, but the email did not send. " + d.emailError, "error");
+      });
+  }
 
   // Emails the lifters in a published order, from the competitions address. Resolves with { kind, sent, failed }. One email at a time, so a big order takes a minute or so.
   function shareLiftingOrderCall(competitionId) {
@@ -1121,8 +1135,9 @@
   }
 
   // The page after publishing or finalising: what happened, what happens next, and where to go from here.
-  function renderLiftingDone(view, c) {
-    view.replaceChildren(el("p", null, "Loading…"));
+  function renderLiftingDone(view, c, quiet) {
+    liftingDoneView = { view: view, c: c };
+    if (!quiet) view.replaceChildren(el("p", null, "Loading…"));
     sb.from("lifting_orders").select("status,published_as,final_at,shared_at,shared_as,shared_count").eq("competition_id", c.id).maybeSingle().then(function (r) {
       var row = (r && !r.error && r.data) || {}, d = liftingDone && liftingDone.id === c.id ? liftingDone : {};
       var back = el("a", { class: "btn btn-secondary", href: "#competitions/" + c.id + "/lifting" }, "Back to the lifting order");
@@ -1138,26 +1153,23 @@
       var problem = null;
       if (d.emailed) lines.push(el("li", null, "Emailed the " + d.emailed.kind + " order to " + lifters(d.emailed.sent) + (d.emailed.failed ? ". " + d.emailed.failed + " could not be sent." : ".")));
       else if (d.emailError) problem = d.emailError;
+      else if (d.sending) lines.push(el("li", null, "Lifters are being emailed, one at a time. This takes about a minute. Please keep this tab open until it finishes."));
       else if (row.shared_at) lines.push(el("li", null, "Last emailed to " + lifters(row.shared_count || 0) + " as the " + row.shared_as + " order on " + when(row.shared_at) + "."));
       else lines.push(el("li", null, "No email has been sent."));
       lines.push(el("li", null, "Saving changes updates the published page straight away. Saving never emails anyone."));
       if (!isFinal) lines.push(el("li", null, closed ? "Entries have closed. Use Finalise lifting order to publish the final order and email it." : "Lifters are emailed automatically when entries close. Then Finalise lifting order sends the final order."));
-      var panel = el("section", { class: "success-panel", role: "status", tabindex: "-1", "aria-labelledby": "lo-done-h" }, el("h2", { id: "lo-done-h" }, title), el("p", null, d.emailed ? "Lifters have been emailed." : problem ? "Published, but the email did not send." : "It is live."), el("ul", null, lines));
+      var panel = el("section", { class: "success-panel", role: "status", tabindex: "-1", "aria-labelledby": "lo-done-h" }, el("h2", { id: "lo-done-h" }, title), el("p", null, d.sending ? "It is on the website now. Lifters are being emailed." : d.emailed ? "Lifters have been emailed." : problem ? "Published, but the email did not send." : "It is live."), el("ul", null, lines));
       var kids = [panel];
       if (problem) {
-        var retry = el("button", { type: "button", class: "btn btn-secondary" }, "Email the lifters again"), say = el("p", { class: "help", role: "status", "aria-live": "polite" });
-        retry.addEventListener("click", function () {
-          retry.disabled = true; say.textContent = "Emailing the lifters. This takes about a minute, so please keep this page open.";
-          shareLiftingOrderCall(c.id).then(function (b) { goLiftingDone(c, { kind: isFinal ? "final" : "published", emailed: b }); if ((location.hash || "").indexOf("lifting-done") >= 0) renderLiftingDone(view, c); })
-            .catch(function (e) { say.textContent = ""; retry.disabled = false; toast(friendly(e), "error"); });
-        });
-        kids.push(el("div", { class: "form-error", role: "alert", style: "margin-top:var(--space-4);max-width:var(--measure)" }, el("p", { style: "margin:0 0 var(--space-3)" }, "The email did not send. " + problem), retry, say));
+        var retry = el("button", { type: "button", class: "btn btn-secondary" }, "Email the lifters again");
+        retry.addEventListener("click", function () { startSharing(c, { kind: isFinal ? "final" : "published", resent: d.resent }); });
+        kids.push(el("div", { class: "form-error", role: "alert", style: "margin-top:var(--space-4);max-width:var(--measure)" }, el("p", { style: "margin:0 0 var(--space-3)" }, "The email did not send. " + problem), retry));
       }
       kids.push(el("div", { class: "actions", style: "margin-top:var(--space-5)" },
         el("a", { class: "btn btn-primary", href: "../lifting/?c=" + encodeURIComponent(c.slug || c.id), target: "_blank", rel: "noopener" }, "View the lifting order ", el("span", { class: "visually-hidden" }, "(opens in a new tab)")),
         back, el("a", { class: "btn btn-ghost", href: "#competitions" }, "Back to the calendar")));
       view.replaceChildren.apply(view, kids);
-      panel.focus();
+      if (!quiet) panel.focus();
     }).catch(function (e) { view.replaceChildren(el("p", { class: "form-error" }, friendly(e))); });
   }
 
@@ -1555,15 +1567,12 @@
         });
       }
       // Emails the lifters in the order, from the competitions address. Resolves with { kind, sent, failed }.
-      function emailLifters() {
-        return shareLiftingOrderCall(c.id).then(function (b) { row.shared_at = new Date().toISOString(); row.shared_as = b.kind; row.shared_count = b.sent; return b; });
-      }
       function doPublish(email) {
         busy(true);
         return publishCall(true).then(function () {
           pubStatus();
           if (!email) { goLiftingDone(c, { kind: "published" }); return; }
-          return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "published", emailed: b }); });
+          startSharing(c, { kind: "published" });
         }).catch(function (e) { toast(friendly(e), "error"); pubStatus(); }).then(function () { busy(false); });
       }
       function publish() {
@@ -1585,12 +1594,7 @@
           extra: [{ label: "Publish without emailing", onclick: function () { doPublish(false); } }],
           onSave: function (v, ui) {
             ui.say("Publishing…");
-            return publishCall(true).then(function () {
-              pubStatus();
-              ui.say("Published. Now emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open.");
-              return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "published", emailed: b }); })
-                .catch(function (e) { goLiftingDone(c, { kind: "published", emailError: friendly(e) }); });
-            });
+            return publishCall(true).then(function () { pubStatus(); startSharing(c, { kind: "published" }); });       // the page opens now; the emails go out behind it
           } });
       }
       function finalise() {
@@ -1601,17 +1605,13 @@
         openForm({ title: isFinal ? "Send the final lifting order again" : "Finalise the lifting order", fields: [], saveLabel: (isFinal ? "Send to " : "Finalise and email ") + lifters(n),
           intro: (isFinal ? "The order is already final. This emails it again to the " + lifters(n) + " in it." : (published ? "" : "It is not published yet, so this publishes it. ") + "Entries have closed. This marks the lifting order as final and emails it to the " + lifters(n) + " in it, from the competitions address. After this, no more changes should be made."),
           onSave: function (v, ui) {
-            ui.say(isFinal ? "Emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open." : "Finalising…");
+            ui.say(isFinal ? "Starting the emails…" : "Finalising…");
             var wasFinal = isFinal;
             var first = isFinal ? Promise.resolve() : sb.rpc("lifting_order_finalise", { c: c.id }).then(function (r) {
               if (r.error) throw new Error(/invalid:not_closed/.test(r.error.message || "") ? "Entries have not closed yet." : /invalid:empty_order/.test(r.error.message || "") ? "There is nothing saved to publish. Save the order first." : /forbidden/.test(r.error.message || "") ? "You do not have permission to do that." : friendly(r.error));
               published = true; isFinal = true; row.status = "published"; row.published_as = "final"; row.final_at = new Date().toISOString();
             });
-            return first.then(function () {
-              pubStatus(); ui.say("Marked final. Now emailing " + lifters(n) + ", one at a time. This takes about a minute, so please keep this page open.");
-              return emailLifters().then(function (b) { pubStatus(); goLiftingDone(c, { kind: "final", resent: wasFinal, emailed: b }); })
-                .catch(function (e) { goLiftingDone(c, { kind: "final", resent: wasFinal, emailError: friendly(e) }); });
-            });
+            return first.then(function () { pubStatus(); startSharing(c, { kind: "final", resent: wasFinal }); });
           } });
       }
       var pubBtn = el("button", { type: "button", class: "btn btn-primary", onclick: publish }, "Publish"), unpubBtn = iconBtn("Unpublish", '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', publish);
