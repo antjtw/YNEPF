@@ -1305,11 +1305,21 @@
         b.addEventListener("keydown", function (e) { gripKey(e, id); });
         return b;
       }
+      // The name cell. On a phone the other columns are hidden and this cell carries a position and one line of details instead ("W 52 · Junior · 355 kg · GL 55.65"),
+      // so a lifter is two lines tall and nothing scrolls sideways. On wider screens only the name shows and the columns are used.
+      function nameCell(e, pos, withEvent) {
+        var parts = [(e.sex === "F" ? "W " : "M ") + e.classLabel];
+        if (e.ageClass) parts.push(e.ageClass);
+        if (withEvent && e.event === "bench_only") parts.push("Bench only");
+        parts.push(e.total === null || e.total === undefined ? "no total yet" : e.total + "\u00a0kg");       // no line break inside "240 kg" or "GL 62.1"
+        if (e.glp !== null && e.glp !== undefined) parts.push("GL\u00a0" + e.glp);
+        return el("th", { scope: "row" }, el("span", { class: "lo-line" }, pos ? el("span", { class: "lo-pos", "aria-hidden": "true" }, String(pos)) : null, el("span", { class: "lo-nm" }, e.name)), el("span", { class: "lo-meta" }, parts.join(" \u00b7 ")));
+      }
       function lifterRow(l, f, i) {
         var e = ent[l.id];
-        return el("tr", { "data-id": l.id, class: l.id === justMoved ? "just-moved" : null }, el("td", { class: "grip-cell" }, grip(l.id)), el("td", null, String(i + 1)), el("th", { scope: "row" }, e.name), el("td", null, (e.sex === "F" ? "W " : "M ") + e.classLabel), el("td", null, e.ageClass), el("td", null, e.event === "bench_only" ? "Bench only" : "Full power"),
+        return el("tr", { "data-id": l.id, class: l.id === justMoved ? "just-moved" : null }, el("td", { class: "grip-cell" }, grip(l.id)), el("td", { class: "lo-numcell" }, String(i + 1)), nameCell(e, i + 1, true), el("td", null, (e.sex === "F" ? "W " : "M ") + e.classLabel), el("td", null, e.ageClass), el("td", null, e.event === "bench_only" ? "Bench only" : "Full power"),
           el("td", null, e.total === null ? "none yet" : e.total + " kg"), el("td", null, e.glp === null ? "–" : String(e.glp)),
-          S.showLots ? el("td", { class: "lot-cell" }, l.lot ? String(l.lot) : "–") : null);
+          S.showLots ? el("td", { class: "lot-cell" + (l.lot ? "" : " lot-none") }, l.lot ? String(l.lot) : "–") : null);
       }
       // ---- session times: lift-off is typed, weigh-in defaults to 2 hours before, the finish is estimated from the attempts
       function hm(ms) { return ms === null || ms === undefined ? "" : Y.toLondonInput(new Date(ms).toISOString()).slice(11, 16); }
@@ -1352,7 +1362,7 @@
           kids.push(el("section", { id: "lo-unplaced-zone", class: "lab-unplaced", "aria-labelledby": "lo-unplaced" }, el("h3", { id: "lo-unplaced" }, "Not in the lifting order" + (unplaced.length ? " (" + unplaced.length + ")" : "")),
             unplaced.length ? el("div", { class: "table-scroll" }, el("table", { class: "admin-table lab-table" }, el("caption", { class: "visually-hidden" }, "Lifters not yet in the lifting order"),
               el("thead", null, el("tr", null, [el("th", { scope: "col" }, el("span", { class: "visually-hidden" }, "Move")), "Lifter", "Class", "Age class", "Best total"].map(function (h) { return h.nodeType ? h : el("th", { scope: "col" }, h); }))),
-              el("tbody", null, unplaced.map(function (e) { return el("tr", { "data-id": e.id }, el("td", { class: "grip-cell" }, grip(e.id)), el("th", { scope: "row" }, e.name), el("td", null, (e.sex === "F" ? "W " : "M ") + e.classLabel), el("td", null, e.ageClass), el("td", null, e.total === null ? "none yet" : e.total + " kg")); }))))
+              el("tbody", null, unplaced.map(function (e) { return el("tr", { "data-id": e.id }, el("td", { class: "grip-cell" }, grip(e.id)), nameCell(e, 0, true), el("td", null, (e.sex === "F" ? "W " : "M ") + e.classLabel), el("td", null, e.ageClass), el("td", null, e.total === null ? "none yet" : e.total + " kg")); }))))
               : el("p", { class: "help" }, "Everyone is in. Drag a lifter here to take them out of the lifting order.")));
         }
         S.sessions.forEach(function (s) {
