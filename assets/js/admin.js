@@ -15,11 +15,13 @@
 
   // ---- small utilities --------------------------------------------------------
   function ok(res) { if (res.error) throw res.error; return res.data; }
+  var SIGNUPS_CLOSED = "That email does not have a login yet. Logins are created by an administrator: ask them to add your email address, then come back here and use “Forgotten your password?” to choose a password.";
   function friendly(err) {
     if (err && err.code === "23505") return "That value is already used somewhere else (for example a web address or an email). Change it and try again.";
     if (err && /entries_competition_id_fkey|violates foreign key constraint/i.test(err.message || ""))
       return "It has entries, so it can’t be deleted (payment records). Untick “Show on the website” to hide it. A TEST competition can be cleared in the database.";
     if (err && /row-level security|permission denied/i.test(err.message || "")) return "You do not have permission to do that. Try signing out and in again.";
+    if (err && /sign.?ups? not allowed|signup_disabled/i.test((err.message || "") + " " + (err.code || ""))) return SIGNUPS_CLOSED;
     return (err && err.message) || "Something went wrong. Please try again.";
   }
   function toast(msg, kind) {
@@ -3334,7 +3336,7 @@
           el("strong", null, "Competitions team"), " run entries and volunteers: settings, entries, refunds, reports and the volunteer rota. ",
           el("strong", null, "Editors"), " manage competitions, news, records, the organisation page and FAQs. ",
           el("strong", null, "Contributors"), " can write news posts only."),
-        el("p", null, "Add their email here. They then sign in on this page with Google or “Create your login”, using that email. Removing someone cuts access straight away.")),
+        el("p", null, "Adding an email here lets that person in, but it does not create their login or email them. Create their login too: in Supabase, Authentication, Users, Add user (tick Auto Confirm). Then tell them to open this page, enter that email and choose “Forgotten your password?” to set a password, or to continue with Google using that email. Removing someone here cuts access straight away.")),
       el("p", null, "Loading…"));
     sb.from("editors").select("*").order("created_at", { ascending: true }).then(function (res) {
       var rows = ok(res);
@@ -3382,14 +3384,14 @@
     openForm({
       title: "Add user", saveLabel: "Add user", values: { role: "editor" },
       fields: [
-        { name: "email", label: "Email address", type: "email", required: true, help: "Must match the email they sign in with (their Google account, or the one they create a login with)." },
+        { name: "email", label: "Email address", type: "email", required: true, help: "Must be exactly the email on their login (Supabase, Authentication, Users). Check the spelling." },
         { name: "display_name", label: "Name (optional)", help: "Shown as the author on their news posts." },
         { name: "role", label: "Role", type: "select", options: ROLE_OPTIONS }
       ],
       validate: function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) ? null : "Enter a valid email address."; },
       onSave: function (v) {
         return sb.from("editors").insert({ email: v.email.toLowerCase(), display_name: v.display_name, role: v.role, added_by: state.user.email || "" })
-          .then(ok).then(function () { toast("Added. Ask them to sign in at this page with " + v.email.toLowerCase() + "."); route(); });
+          .then(ok).then(function () { toast("Added. Now create their login in Supabase (Authentication, Users, Add user) with " + v.email.toLowerCase() + ", then tell them to use “Forgotten your password?” on this page."); route(); });
       }
     });
   }
@@ -3812,6 +3814,7 @@
 
   function formError(id, msg) {
     var box = $(id);
+    if (!box) return;                  // the sign-up form is replaced by instructions while sign-ups are off
     box.textContent = msg || "";
     box.hidden = !msg;
   }
@@ -3837,7 +3840,18 @@
     });
     if ($("social").children.length) $("social").appendChild(el("div", { class: "divider", "aria-hidden": "true" }, "or use your email"));
 
-    $("to-signup").addEventListener("click", function () { formError("signup-error", ""); showAuth("signup"); $("su-email").value = $("email").value; });
+    if ((window.YNEPF_CONFIG || {}).invitationOnly) {
+      // Sign-ups are switched off in Supabase, so a sign-up form could only ever fail. Say how to get in instead.
+      $("to-signup").textContent = "First time here? How to get in"; TITLES.signup = "How to get in";
+      $("signup-form").replaceChildren(
+        el("p", null, "Logins here are by invitation, so there is nothing to sign up for."),
+        el("ol", null,
+          el("li", null, "Ask an administrator to add the email address you want to use."),
+          el("li", null, "When they say it is done, come back to the sign-in page. Enter that email and choose “Forgotten your password?”. We email you a link to choose your password."),
+          el("li", null, "Or choose “Continue with Google” and pick the Google account with that same email.")),
+        el("button", { class: "link-btn", id: "to-login", type: "button" }, "Back to sign in"));
+    }
+    $("to-signup").addEventListener("click", function () { formError("signup-error", ""); showAuth("signup"); var se = $("su-email"); if (se) se.value = $("email").value; });
     $("to-login").addEventListener("click", function () { showAuth("login"); });
     $("noaccess-out").addEventListener("click", function () { sb.auth.signOut(); });
     $("signup-form").addEventListener("submit", function (e) {
@@ -3891,6 +3905,16 @@
       sb.auth.signOut().then(function () { location.hash = ""; });
     });
 
+    // A failed Google sign-in (or an expired link) comes back with the reason in the address. Show it in words instead of just a bare sign-in page.
+    (function () {
+      var q = new URLSearchParams((location.hash || "").replace(/^#/, "") + "&" + (location.search || "").replace(/^\?/, "")), why = q.get("error_description") || q.get("error");
+      if (!why) return;
+      var text = /sign.?ups? not allowed|signup_disabled/i.test(why + " " + (q.get("error_code") || "")) ? SIGNUPS_CLOSED
+        : /expired|invalid/i.test(why) ? "That link has expired or was already used. Enter your email above and choose “Forgotten your password?” for a new one."
+        : "Sign-in did not work: " + why.replace(/\+/g, " ") + ".";
+      formError("auth-error", text);
+      try { history.replaceState(null, "", location.pathname); } catch (e) { /* file:// */ }
+    })();
     sb.auth.onAuthStateChange(function (event, session) {
       if (event === "PASSWORD_RECOVERY") { state.user = null; return showAuth("reset"); }
       if (event === "SIGNED_OUT" || !session) { state.user = null; return showAuth("login"); }

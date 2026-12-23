@@ -67,16 +67,21 @@ There must always be at least one admin. The system refuses to remove or demote 
 
 This is the part that surprises people, so read it carefully.
 
-**Adding someone on the Users tab does not send them an email or an invitation.** It only puts their email address on the list of people allowed in. Nothing else happens until that person signs in.
+**Adding someone on the Users tab does not create their login and does not email them.** It only puts their email address on the list of people allowed in. The site has **sign-ups switched off** (a security setting), so people cannot create a login themselves: an administrator creates it, in two steps.
 
-Think of it as writing a name on a guest list. The person still has to turn up at the door.
+Think of it as writing a name on a guest list and then handing them a key. You need to do both.
 
-### What the new person must do
+### What an administrator does
+
+1. **Users tab:** press **Add user**, type their email address, choose the role, save.
+2. **Supabase:** open the project, then **Authentication**, **Users**, **Add user**, **Create new user**. Type the same email address, make up any password (they will not use it), and tick **Auto Confirm User**. Create it.
+3. Message them: the address to visit (`/admin`) and which email to use.
+
+### What the new person does
 
 1. Go to the editor address (`/admin`).
-2. Sign in using **the same email address the admin added**. There are two ways:
-   - **Continue with Google.** Easiest. They pick the Google account with that email.
-   - **Create your login.** They enter that email, their name and a password. The site then **emails them a confirmation link**. They must click it before they can sign in. (Check spam if it does not arrive; the email can take a few minutes.)
+2. Enter **the same email address the admin added** on the sign-in page and choose **Forgotten your password?**. We email them a link to choose their own password. (Check spam if it does not arrive; it can take a few minutes.)
+   - Or **Continue with Google**, if the email is a Google account. It works once their login exists.
 3. They land in the editor with the role the admin chose.
 
 What can go wrong:
@@ -84,7 +89,8 @@ What can go wrong:
 | What the person sees | Why | Fix |
 |---|---|---|
 | **"No access yet"** screen | They signed in with an email that is not on the list (a different Google account, or a typo) | An admin checks the Users tab and adds the exact address they used |
-| No confirmation email | Spam folder, delay, or a typo in the address | Wait a few minutes, check spam, or use Continue with Google instead |
+| **"That email does not have a login yet"** (or "Signups not allowed for this instance") | Their login has not been created in Supabase yet, or the email differs from the one on their login | An admin does step 2 above, using exactly the address they are signing in with |
+| No password email | Spam folder, delay, a typo, or no login exists for that address yet | Wait a few minutes and check spam; an admin checks the address in Supabase, Authentication, Users |
 | Google button fails | Google sign-in is not switched on for the site | See [section 18](#18-for-whoever-looks-after-the-technical-side) |
 | "Forgotten your password?" | They forgot it | See [section 13](#13-your-account) |
 
@@ -92,7 +98,7 @@ Tip for admins: after adding someone, message them yourself with the address to 
 
 ### Testing it yourself
 
-To check the process works, add your own personal email as an Editor, then open `/admin` in a private or incognito window, sign in with that email (Google, or Create your login), and confirm you see the editor. Remove the test user afterwards if you no longer need it.
+To check the process works, add your own personal email as an Editor and create its login in Supabase as above, then open `/admin` in a private or incognito window, use **Forgotten your password?** with that email, choose a password, and confirm you see the editor. Remove the test user (and its login in Supabase) afterwards if you no longer need it.
 
 ---
 
@@ -651,11 +657,11 @@ The **Users** tab is visible only to admins.
 ### Adding a user
 
 1. Press **Add user**.
-2. Type their **email address**. It must match the address they will sign in with (their Google account, or the address they create a login with).
+2. Type their **email address**. It must be exactly the address on their login in Supabase (Authentication, Users), which is the address they will sign in with.
 3. Choose **Editor** or **Admin**.
 4. Save.
 
-**This does not email them.** The site shows a reminder ("Ask them to sign in at this page with ...") but that is all. Tell them yourself to visit `/admin`, and which email to use. Section 2 has the full explanation of what they then do and what they will see.
+**This does not create their login and does not email them.** The site shows a reminder, and you then create their login in Supabase (Authentication, Users, Add user, tick Auto Confirm) and tell them yourself to visit `/admin`, enter their email and choose Forgotten your password?. Section 2 has the full explanation of what they then do and what they will see.
 
 ### Changing a role
 
@@ -753,7 +759,8 @@ If you need one of these changed, ask whoever maintains the site code. The repos
 ### Add a new editor (admins)
 
 - [ ] Users > **Add user**, enter email, choose role
-- [ ] Tell them to go to `/admin` and sign in with that exact email (Google, or Create your login then confirm by email)
+- [ ] Supabase > Authentication > Users > **Add user** > Create new user, the same email, tick **Auto Confirm User**
+- [ ] Tell them to go to `/admin`, enter that exact email and choose **Forgotten your password?** (or Continue with Google)
 - [ ] Check they can see the tabs
 
 ---

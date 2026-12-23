@@ -241,15 +241,22 @@ supabase/seed.sql       The existing committee, FAQs and 2026 calendar, ready to
 1. Create a project at supabase.com.
 2. **SQL editor:** run `supabase/schema.sql`, then `supabase/seed.sql`
    (both are safe to re-run; the seed only fills empty tables).
-3. **Authentication > Sign In / Providers:** leave "Allow new users to sign up"
-   **on**, and "Confirm email" **on**. Access is controlled by the allow-list
-   below, not by sign-up: anyone can create a login, but a login that is not on
+3. **Authentication > Sign In / Providers:** switch "Allow new users to sign up"
+   **off** (see `docs/security-review.md`) and leave "Confirm email" **on**.
+   Access is controlled by the allow-list below, and with sign-ups off people
+   cannot create a login themselves: an administrator creates each one under
+   Authentication > Users > Add user (tick Auto Confirm), and the person then
+   uses "Forgotten your password?" on `/admin` to choose a password. The editor
+   knows this through `invitationOnly: true` in `assets/js/config.js`; set it to
+   `false` if you ever switch sign-ups back on. Even then, a login that is not on
    the list can change nothing (this is enforced in the database).
 4. **Sign in as the first admin.** `schema.sql` adds `ynepfentries@gmail.com` as
-   the admin. Open `/admin` and either continue with Google using that address,
-   or choose "Create your login" with that address and a password (you will be
-   emailed a link to confirm it). After that, add everyone else from the
-   **Users** tab.
+   the admin. While setting up, leave sign-ups on (and set `invitationOnly` to
+   `false` in `assets/js/config.js`) so you can open `/admin` and
+   either continue with Google using that address, or choose "Create your login"
+   with that address and a password (you will be emailed a link to confirm it).
+   Then switch sign-ups off (step 3) and add everyone else from the **Users** tab,
+   creating each login in Supabase as described there.
 5. **Authentication > URL Configuration:** set the Site URL to your live site, and
    add `https://YOUR-SITE/admin/` to Redirect URLs. This is needed for password
    reset emails and for Google/Apple sign-in to return to the editor.
