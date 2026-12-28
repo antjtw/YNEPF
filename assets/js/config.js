@@ -17,5 +17,10 @@ window.YNEPF_CONFIG = {
   // Which "Continue with..." buttons the editor sign-in shows. Only list a
   // provider once it is switched on in Supabase (Authentication > Providers),
   // otherwise its button will fail. Options: "google", "apple".
-  authProviders: ["google"]
+  authProviders: ["google"],
+
+  // true while "Allow new users to sign up" is switched OFF in Supabase (Authentication > Sign In / Providers), which the security review recommends.
+  // New people then cannot create their own login: an administrator creates it, and the sign-in page explains that instead of showing a form that cannot work.
+  // Set it to false if you ever switch sign-ups back on.
+  invitationOnly: true
 };

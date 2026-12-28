@@ -9,17 +9,21 @@
 
   var Y = window.YNEPF;
   var el = Y.el;
+  // An emailed invitation link comes back with type=invite in the address. Note it now: the sign-in library tidies the address away.
+  var invitedLink = /[#&]type=invite(&|$)/.test(location.hash || "");
   var sb = Y.db();
   var $ = function (id) { return document.getElementById(id); };
   var state = { user: null, name: "", role: null, recovering: false, shownFor: null };
 
   // ---- small utilities --------------------------------------------------------
   function ok(res) { if (res.error) throw res.error; return res.data; }
+  var SIGNUPS_CLOSED = "That email does not have a login yet. Ask an administrator to add you on the Users tab: you will then get an email with a link to choose a password.";
   function friendly(err) {
     if (err && err.code === "23505") return "That value is already used somewhere else (for example a web address or an email). Change it and try again.";
     if (err && /entries_competition_id_fkey|violates foreign key constraint/i.test(err.message || ""))
       return "It has entries, so it can’t be deleted (payment records). Untick “Show on the website” to hide it. A TEST competition can be cleared in the database.";
     if (err && /row-level security|permission denied/i.test(err.message || "")) return "You do not have permission to do that. Try signing out and in again.";
+    if (err && /sign.?ups? not allowed|signup_disabled/i.test((err.message || "") + " " + (err.code || ""))) return SIGNUPS_CLOSED;
     return (err && err.message) || "Something went wrong. Please try again.";
   }
   function toast(msg, kind) {
@@ -3334,7 +3338,7 @@
           el("strong", null, "Competitions team"), " run entries and volunteers: settings, entries, refunds, reports and the volunteer rota. ",
           el("strong", null, "Editors"), " manage competitions, news, records, the organisation page and FAQs. ",
           el("strong", null, "Contributors"), " can write news posts only."),
-        el("p", null, "Add their email here. They then sign in on this page with Google or “Create your login”, using that email. Removing someone cuts access straight away.")),
+        el("p", null, "Adding someone here creates their login and emails them a link to choose a password. If their email does not arrive, use Send sign-in email on their row. Removing someone cuts access straight away.")),
       el("p", null, "Loading…"));
     sb.from("editors").select("*").order("created_at", { ascending: true }).then(function (res) {
       var rows = ok(res);
@@ -3345,6 +3349,7 @@
         el("tbody", null, rows.map(function (u) {
           var self = u.email === me;
           var actions = self ? el("span", { class: "empty" }, "This is you") : el("span", { class: "actions" },
+            btn("Send sign-in email", function () { resendInvite(u); }, "btn-ghost", { "aria-label": "Send sign-in email to " + u.email }),
             btn("Change role", function () { setRole(u); }),
             btn("Remove", function () { removeUser(u); }, "btn-danger"));
           return el("tr", null,
@@ -3378,18 +3383,49 @@
       .then(function () { toast("User removed."); route(); })
       .catch(function (e) { toast(friendly(e), "error"); });
   }
+  // Asks the invite-editor function (Supabase) to create someone's login and email them. Resolves with its answer and the HTTP status.
+  function inviteCall(body) {
+    return sb.auth.getSession().then(function (g) {
+      var token = g.data && g.data.session && g.data.session.access_token;
+      return fetch((window.YNEPF_CONFIG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/invite-editor", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.YNEPF_CONFIG.supabaseAnonKey || "", Authorization: "Bearer " + (token || "") },
+        body: JSON.stringify(Object.assign({ redirect_to: location.origin + location.pathname }, body)) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { b.httpStatus = r.status; return b; }); },
+      function () { return { httpStatus: 0 }; });          // the network failed: treated like a function that is not there
+  }
+  var INVITE_WORDS = { exists: "That email is already on the list.", not_admin: "Only admins can add users.", invalid_email: "Enter a valid email address.", invalid_role: "Choose a role.", not_listed: "That person is not on the list.",
+    rate_limited: "Too many emails were sent just now. Wait a few minutes, then use Send sign-in email on their row.", email_failed: "The email could not be sent.", save_failed: "That could not be saved. Please try again.", forbidden: "That did not work from here. Reload the page and try again." };
+  // The function is not set up yet (not deployed, or the network failed): the person can still be added the old way.
+  function inviteMissing(b) { return !b.httpStatus || b.httpStatus === 404 || b.httpStatus === 0; }
+  function resendInvite(u) {
+    inviteCall({ action: "resend", email: u.email }).then(function (b) {
+      if (inviteMissing(b)) throw new Error("The invite function is not set up yet, so the site cannot send emails. Create their login in Supabase (Authentication, Users, Add user) instead.");
+      if (!b.ok) throw new Error(INVITE_WORDS[b.error] || "That did not work. Please try again.");
+      toast(b.status === "reset_sent" ? "Sent. They already had a login, so the email lets them set a new password." : "Sent. The email has a link to choose a password.");
+    }).catch(function (e) { toast(friendly(e), "error"); });
+  }
   function editUser() {
     openForm({
-      title: "Add user", saveLabel: "Add user", values: { role: "editor" },
+      title: "Add user", saveLabel: "Add and email them", values: { role: "editor" },
+      intro: "We create their login and email them a link to choose a password.",
       fields: [
-        { name: "email", label: "Email address", type: "email", required: true, help: "Must match the email they sign in with (their Google account, or the one they create a login with)." },
+        { name: "email", label: "Email address", type: "email", required: true, help: "Where the email goes, and the address they sign in with. Check the spelling." },
         { name: "display_name", label: "Name (optional)", help: "Shown as the author on their news posts." },
         { name: "role", label: "Role", type: "select", options: ROLE_OPTIONS }
       ],
       validate: function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) ? null : "Enter a valid email address."; },
-      onSave: function (v) {
-        return sb.from("editors").insert({ email: v.email.toLowerCase(), display_name: v.display_name, role: v.role, added_by: state.user.email || "" })
-          .then(ok).then(function () { toast("Added. Ask them to sign in at this page with " + v.email.toLowerCase() + "."); route(); });
+      onSave: function (v, ui) {
+        var email = v.email.toLowerCase();
+        ui.say("Adding and emailing…");
+        return inviteCall({ action: "add", email: email, display_name: v.display_name, role: v.role }).then(function (b) {
+          if (inviteMissing(b)) {
+            // Not set up yet: add them to the list as before, and say what is left to do by hand.
+            return sb.from("editors").insert({ email: email, display_name: v.display_name, role: v.role, added_by: state.user.email || "" }).then(ok)
+              .then(function () { toast("Added to the list, but no email was sent: the invite function is not set up yet. Create their login in Supabase (Authentication, Users, Add user, tick Auto Confirm), then tell them to use “Forgotten your password?” on this page.", "error"); route(); });
+          }
+          if (b.ok) { toast(b.status === "reset_sent" ? "Added. They already had a login, so we emailed them a link to set a new password. Google sign-in works too." : "Added. We emailed " + email + " a link to choose a password."); route(); return; }
+          if (b.added) { toast("Added, but the email did not send: " + (INVITE_WORDS[b.error] || "") + " Use Send sign-in email on their row to try again.", "error"); route(); return; }
+          throw new Error(INVITE_WORDS[b.error] || "That did not work. Please try again.");
+        });
       }
     });
   }
@@ -3812,6 +3848,7 @@
 
   function formError(id, msg) {
     var box = $(id);
+    if (!box) return;                  // the sign-up form is replaced by instructions while sign-ups are off
     box.textContent = msg || "";
     box.hidden = !msg;
   }
@@ -3837,7 +3874,18 @@
     });
     if ($("social").children.length) $("social").appendChild(el("div", { class: "divider", "aria-hidden": "true" }, "or use your email"));
 
-    $("to-signup").addEventListener("click", function () { formError("signup-error", ""); showAuth("signup"); $("su-email").value = $("email").value; });
+    if ((window.YNEPF_CONFIG || {}).invitationOnly) {
+      // Sign-ups are switched off in Supabase, so a sign-up form could only ever fail. Say how to get in instead.
+      $("to-signup").textContent = "First time here? How to get in"; TITLES.signup = "How to get in";
+      $("signup-form").replaceChildren(
+        el("p", null, "Logins here are by invitation, so there is nothing to sign up for."),
+        el("ol", null,
+          el("li", null, "Ask an administrator to add the email address you want to use."),
+          el("li", null, "We email you a link. Open it and choose a password. (Check your spam folder if it does not arrive.)"),
+          el("li", null, "After that, sign in here with your email and password, or choose “Continue with Google” and pick the Google account with that same email.")),
+        el("button", { class: "link-btn", id: "to-login", type: "button" }, "Back to sign in"));
+    }
+    $("to-signup").addEventListener("click", function () { formError("signup-error", ""); showAuth("signup"); var se = $("su-email"); if (se) se.value = $("email").value; });
     $("to-login").addEventListener("click", function () { showAuth("login"); });
     $("noaccess-out").addEventListener("click", function () { sb.auth.signOut(); });
     $("signup-form").addEventListener("submit", function (e) {
@@ -3887,12 +3935,38 @@
         toast("Password saved.");
       });
     });
+    $("invite-skip").addEventListener("click", function () {
+      state.recovering = false; $("invite-skip").hidden = true;
+      try { history.replaceState(null, "", location.pathname); } catch (e) { /* file:// */ }
+      sb.auth.getSession().then(function (r) { if (r.data.session) showApp(r.data.session.user); });
+      toast("You are in. Next time choose Continue with Google and pick the account with this email, or use Forgotten your password? to set a password.");
+    });
     $("signout").addEventListener("click", function () {
       sb.auth.signOut().then(function () { location.hash = ""; });
     });
 
+    // A failed Google sign-in (or an expired link) comes back with the reason in the address. Show it in words instead of just a bare sign-in page.
+    (function () {
+      var q = new URLSearchParams((location.hash || "").replace(/^#/, "") + "&" + (location.search || "").replace(/^\?/, "")), why = q.get("error_description") || q.get("error");
+      if (!why) return;
+      var text = /sign.?ups? not allowed|signup_disabled/i.test(why + " " + (q.get("error_code") || "")) ? SIGNUPS_CLOSED
+        : /expired|invalid/i.test(why) ? "That link has expired or was already used. Enter your email above and choose “Forgotten your password?” for a new one."
+        : "Sign-in did not work: " + why.replace(/\+/g, " ") + ".";
+      formError("auth-error", text);
+      try { history.replaceState(null, "", location.pathname); } catch (e) { /* file:// */ }
+    })();
     sb.auth.onAuthStateChange(function (event, session) {
       if (event === "PASSWORD_RECOVERY") { state.user = null; return showAuth("reset"); }
+      if (invitedLink && session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+        // They came from an invitation email: they are signed in, but have no password yet. Ask them to choose one before anything else.
+        invitedLink = false; state.user = null; showAuth("reset");
+        $("auth-title").textContent = "Welcome";
+        $("reset-intro").textContent = "Choose a password to sign in with from now on.";
+        // Someone with a Google account can skip the password: they are already signed in, and later "Continue with Google" with this same email
+        // reaches the same login.
+        $("invite-skip").hidden = ((window.YNEPF_CONFIG || {}).authProviders || []).indexOf("google") < 0;
+        return;
+      }
       if (event === "SIGNED_OUT" || !session) { state.user = null; return showAuth("login"); }
       // Defer: the client must not be called from inside this callback.
       if (!state.recovering && (!state.user || state.user.id !== session.user.id)) setTimeout(function () { showApp(session.user); }, 0);

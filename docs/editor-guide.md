@@ -67,24 +67,31 @@ There must always be at least one admin. The system refuses to remove or demote 
 
 This is the part that surprises people, so read it carefully.
 
-**Adding someone on the Users tab does not send them an email or an invitation.** It only puts their email address on the list of people allowed in. Nothing else happens until that person signs in.
+**Adding someone on the Users tab does everything.** The site puts their email on the list of people allowed in, with the role you chose (which is what gives them their permissions), creates their login, and **emails them a link to choose a password**. You do not need to open Supabase. (Sign-ups are switched off as a security setting, so people cannot create a login themselves: the site creates it for them.)
 
-Think of it as writing a name on a guest list. The person still has to turn up at the door.
+### What an administrator does
 
-### What the new person must do
+1. **Users tab:** press **Add user**, type their email address, choose the role, press **Add and email them**.
+2. If they say the email has not arrived, press **Send sign-in email** on their row. It sends it again.
 
-1. Go to the editor address (`/admin`).
-2. Sign in using **the same email address the admin added**. There are two ways:
-   - **Continue with Google.** Easiest. They pick the Google account with that email.
-   - **Create your login.** They enter that email, their name and a password. The site then **emails them a confirmation link**. They must click it before they can sign in. (Check spam if it does not arrive; the email can take a few minutes.)
+If you add someone who already has a login (for example they signed in with Google before), the email lets them set a new password instead. Google sign-in keeps working for them either way.
+
+### What the new person does
+
+1. Open the email ("Invite") and click the link. It opens the editor and asks them to **choose a password**.
+2. After that they sign in at `/admin` with their email and password, or with **Continue with Google** if the email is a Google account.
 3. They land in the editor with the role the admin chose.
+
+If the invite function has not been set up (see the technical notes), **Add user** still adds them to the list, says no email was sent, and they need their login created in Supabase (Authentication, Users, Add user, tick Auto Confirm); they then use **Forgotten your password?** on the sign-in page.
 
 What can go wrong:
 
 | What the person sees | Why | Fix |
 |---|---|---|
 | **"No access yet"** screen | They signed in with an email that is not on the list (a different Google account, or a typo) | An admin checks the Users tab and adds the exact address they used |
-| No confirmation email | Spam folder, delay, or a typo in the address | Wait a few minutes, check spam, or use Continue with Google instead |
+| **"That email does not have a login yet"** (or "Signups not allowed for this instance") | They have not been added on the Users tab, or they typed a different email from the one they were added with | An admin adds the exact address they are using, then they open the emailed link |
+| No email | Spam folder, delay, a typo in the address, or Supabase's hourly email limit | Wait a few minutes and check spam; an admin checks the spelling on the Users tab and presses **Send sign-in email** |
+| The link says it has expired | Invitation links work once, for a limited time | An admin presses **Send sign-in email** again |
 | Google button fails | Google sign-in is not switched on for the site | See [section 18](#18-for-whoever-looks-after-the-technical-side) |
 | "Forgotten your password?" | They forgot it | See [section 13](#13-your-account) |
 
@@ -92,7 +99,7 @@ Tip for admins: after adding someone, message them yourself with the address to 
 
 ### Testing it yourself
 
-To check the process works, add your own personal email as an Editor, then open `/admin` in a private or incognito window, sign in with that email (Google, or Create your login), and confirm you see the editor. Remove the test user afterwards if you no longer need it.
+To check the process works, add your own personal email as an Editor, open the email, click the link in a private or incognito window, choose a password, and confirm you see the editor. Remove the test user afterwards if you no longer need it (their login stays in Supabase, but without a place on the list it can change nothing).
 
 ---
 
@@ -651,11 +658,11 @@ The **Users** tab is visible only to admins.
 ### Adding a user
 
 1. Press **Add user**.
-2. Type their **email address**. It must match the address they will sign in with (their Google account, or the address they create a login with).
+2. Type their **email address**. This is where the invitation goes and the address they will sign in with, so check the spelling.
 3. Choose **Editor** or **Admin**.
 4. Save.
 
-**This does not email them.** The site shows a reminder ("Ask them to sign in at this page with ...") but that is all. Tell them yourself to visit `/admin`, and which email to use. Section 2 has the full explanation of what they then do and what they will see.
+**This creates their login and emails them a link to choose a password.** If it does not arrive, press **Send sign-in email** on their row. Section 2 has the full explanation of what they then do and what they will see.
 
 ### Changing a role
 
@@ -753,7 +760,7 @@ If you need one of these changed, ask whoever maintains the site code. The repos
 ### Add a new editor (admins)
 
 - [ ] Users > **Add user**, enter email, choose role
-- [ ] Tell them to go to `/admin` and sign in with that exact email (Google, or Create your login then confirm by email)
+- [ ] Tell them to look for the invitation email (check spam) and open the link to choose a password. **Send sign-in email** on their row sends it again
 - [ ] Check they can see the tabs
 
 ---
