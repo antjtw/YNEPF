@@ -3935,6 +3935,12 @@
         toast("Password saved.");
       });
     });
+    $("invite-skip").addEventListener("click", function () {
+      state.recovering = false; $("invite-skip").hidden = true;
+      try { history.replaceState(null, "", location.pathname); } catch (e) { /* file:// */ }
+      sb.auth.getSession().then(function (r) { if (r.data.session) showApp(r.data.session.user); });
+      toast("You are in. Next time choose Continue with Google and pick the account with this email, or use Forgotten your password? to set a password.");
+    });
     $("signout").addEventListener("click", function () {
       sb.auth.signOut().then(function () { location.hash = ""; });
     });
@@ -3956,6 +3962,9 @@
         invitedLink = false; state.user = null; showAuth("reset");
         $("auth-title").textContent = "Welcome";
         $("reset-intro").textContent = "Choose a password to sign in with from now on.";
+        // Someone with a Google account can skip the password: they are already signed in, and later "Continue with Google" with this same email
+        // reaches the same login.
+        $("invite-skip").hidden = ((window.YNEPF_CONFIG || {}).authProviders || []).indexOf("google") < 0;
         return;
       }
       if (event === "SIGNED_OUT" || !session) { state.user = null; return showAuth("login"); }

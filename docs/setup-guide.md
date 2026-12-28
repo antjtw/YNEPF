@@ -429,7 +429,16 @@ An admin adds someone on the editor's **Users** tab: the site saves their email 
 2. Switch **Verify JWT** **off** (the function checks the caller itself: it only does anything for a signed-in **admin**).
 3. **Secrets:** it uses `ALLOWED_ORIGIN` (`https://www.ynepf.co.uk`) and optionally `SITE_URL`, both of which the other functions already use. Supabase supplies its own keys.
 4. **Authentication > URL Configuration > Redirect URLs:** add `https://www.ynepf.co.uk/admin/` and `https://www.ynepf.co.uk/admin` so the emailed links bring people back to the editor.
-5. **Authentication > Email Templates > Invite user** (optional): this is the email people receive. Its default wording is fine; edit it if you want it to sound like the federation.
+5. **Authentication > Email Templates > Invite user** (recommended): this is the email people receive. Set the subject to `You have been invited to the YNEPF site editor` and the message to something like:
+
+   ```html
+   <h2>You have been invited</h2>
+   <p>An administrator has added you to the YNEPF site editor.</p>
+   <p><a href="{{ .ConfirmationURL }}">Open your invitation</a> and choose a password.</p>
+   <p>Prefer Google? Go to <a href="https://www.ynepf.co.uk/admin">www.ynepf.co.uk/admin</a> and choose Continue with Google, using this email address: {{ .Email }}.</p>
+   ```
 6. Check it: sign in as an admin, add your own spare email on the Users tab, open the email, click the link, choose a password.
+
+Google: the invitation link signs the person in and asks them to choose a password, with a **Skip: I will sign in with Google** option for anyone who would rather use their Google account. A Google sign-in with the same email address reaches the same login (Supabase joins accounts that share a verified email). Test this once with a real Google account before relying on it.
 
 Things to know: the person who is invited is the only one who can use their link, it works once, and Supabase limits how many auth emails go out per hour (the editor says so if you hit it; wait and press **Send sign-in email**). To remove someone, remove them on the Users tab: that cuts access at once, and the login left behind in Supabase can change nothing without a place on the list. Tests: `docs/entry-system/invite-editor.test.mjs`.
