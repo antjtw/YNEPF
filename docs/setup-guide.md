@@ -420,3 +420,16 @@ Volunteers can spend 2 points on a free day pass at a partner gym (Volunteer poi
 **Giving a pass back.** A volunteer can give an unused pass back on the points page for its points. The entries team can cancel any unused pass from the editor (Points, Gym day passes, Recent passes). No email goes to the volunteer when you cancel, so tell them.
 
 **Good to know.** The gym presses the button, not the scan, so phones and email scanners that open links automatically cannot use a pass up. The page works for anyone holding the link, because the secret in the address is the pass; it shows only the name, gym and dates, never an email address. If a volunteer opens their own pass link and presses nothing, nothing happens.
+
+## Part 17: Adding editors from the website (the invite-editor function)
+
+An admin adds someone on the editor's **Users** tab: the site saves their email and role on the allow-list, creates their login, and emails them a link to choose a password. Doing it from the website needs one small Supabase function, because only a function can create logins safely. Without it, **Add user** still adds the person to the list but says no email was sent, and their login has to be created by hand in Supabase.
+
+1. **Edge Functions > Create a new function** called `invite-editor`. Paste in all of `supabase/functions/invite-editor/index.ts`.
+2. Switch **Verify JWT** **off** (the function checks the caller itself: it only does anything for a signed-in **admin**).
+3. **Secrets:** it uses `ALLOWED_ORIGIN` (`https://www.ynepf.co.uk`) and optionally `SITE_URL`, both of which the other functions already use. Supabase supplies its own keys.
+4. **Authentication > URL Configuration > Redirect URLs:** add `https://www.ynepf.co.uk/admin/` and `https://www.ynepf.co.uk/admin` so the emailed links bring people back to the editor.
+5. **Authentication > Email Templates > Invite user** (optional): this is the email people receive. Its default wording is fine; edit it if you want it to sound like the federation.
+6. Check it: sign in as an admin, add your own spare email on the Users tab, open the email, click the link, choose a password.
+
+Things to know: the person who is invited is the only one who can use their link, it works once, and Supabase limits how many auth emails go out per hour (the editor says so if you hit it; wait and press **Send sign-in email**). To remove someone, remove them on the Users tab: that cuts access at once, and the login left behind in Supabase can change nothing without a place on the list. Tests: `docs/entry-system/invite-editor.test.mjs`.
