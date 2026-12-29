@@ -67,8 +67,10 @@
       <!-- Signed in, but not on the allow-list -->
       <section id="noaccess" class="auth-card" hidden aria-labelledby="noaccess-title">
         <h1 id="noaccess-title">No access yet</h1>
-        <p>You are signed in as <strong id="noaccess-email"></strong>, but this account has not been given access to the editor.</p>
-        <p>Ask an administrator to add that email address, then sign in again. If you meant to use a different account, sign out and try another.</p>
+        <p id="noaccess-intro">You are signed in as <strong id="noaccess-email"></strong>, but this account has not been given access to the editor.</p>
+        <p id="noaccess-help">Ask an administrator to add that email address, then sign in again. If you meant to use a different account, sign out and try another.</p>
+        <p class="form-error" id="noaccess-error" role="alert" hidden></p>
+        <button class="btn btn-primary" id="noaccess-retry" type="button" hidden>Try again</button>
         <button class="btn btn-secondary" id="noaccess-out" type="button">Sign out</button>
       </section>
 

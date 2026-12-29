@@ -3828,11 +3828,23 @@
       if (!state.role) {
         show($("auth"), false); show($("app"), false);
         $("noaccess-email").textContent = user.email || "";
+        // Two different things look alike here: the person is not on the list (the answer is empty), or the check itself failed (an error).
+        // Say which, with the reason, so a fault is never mistaken for a refusal.
+        var failed = !!r.error;
+        $("noaccess-title").textContent = failed ? "We could not check your access" : "No access yet";
+        $("noaccess-intro").hidden = failed; $("noaccess-help").hidden = failed;
+        $("noaccess-error").hidden = !failed; $("noaccess-retry").hidden = !failed;
+        if (failed) {
+          $("noaccess-error").textContent = "You are signed in as " + (user.email || "") + ". The check that decides what you can do did not work: " + (r.error.message || "unknown error") + (r.error.code ? " (" + r.error.code + ")" : "") + ". This is a fault, not a refusal. Try again, and if it keeps happening send this message to whoever looks after the site.";
+          if (window.console) console.error("my_role failed", r.error);
+          state.shownFor = null;                 // so Try again checks again
+        }
         show($("noaccess"), true);
         show($("user-box"), true);
         $("user-name").textContent = user.email || "";
         return;
       }
+      $("noaccess-title").textContent = "No access yet"; $("noaccess-intro").hidden = false; $("noaccess-help").hidden = false; $("noaccess-error").hidden = true; $("noaccess-retry").hidden = true;
       return sb.from("profiles").select("display_name").eq("id", user.id).maybeSingle().then(function (res) {
         var fallback = (user.email || "").split("@")[0];
         state.name = (res.data && res.data.display_name) || fallback;
@@ -3888,6 +3900,10 @@
     $("to-signup").addEventListener("click", function () { formError("signup-error", ""); showAuth("signup"); var se = $("su-email"); if (se) se.value = $("email").value; });
     $("to-login").addEventListener("click", function () { showAuth("login"); });
     $("noaccess-out").addEventListener("click", function () { sb.auth.signOut(); });
+    $("noaccess-retry").addEventListener("click", function () {
+      state.shownFor = null;
+      sb.auth.getSession().then(function (r) { if (r.data.session) showApp(r.data.session.user); });
+    });
     $("signup-form").addEventListener("submit", function (e) {
       e.preventDefault();
       formError("signup-error", ""); $("signup-info").hidden = true;
