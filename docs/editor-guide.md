@@ -254,6 +254,18 @@ Join on Zoom: [click here](https://zoom.us/j/123456789)
 
 ---
 
+
+### Taking payment for a course (the referees course and exam)
+
+Open the event and choose the **Registration** tab (entries team and admins). Set the fee (£50 by default), the number of places if you want a limit, the **course WhatsApp group link** and any extra note, then **Make the private link**, switch **Registration is open** on and **Save settings**.
+
+- **The private link** is the only way in. It is not shown anywhere on the website. **Copy link** and put it in your own email, or paste email addresses into **Email invitations** and each person gets their own email with the date, time, place, fee, the IPF Technical Rules line (linked to the IPF site), a note that the exam is taken online on a laptop or tablet (not a phone), and the link. The WhatsApp link is not in the invitation.
+- **The checks.** People give their name, email, British Powerlifting membership number and date of birth, and tick that they have been a member for two years without a break. Anyone who will not be 18 on the day of the exam is stopped and told the date they become eligible.
+- **After they pay** they are emailed a confirmation with the WhatsApp link and a receipt, and the entries inbox gets a note.
+- **Membership checked.** The site cannot see British Powerlifting's records. Check the membership number there, then tick **Membership checked** on their row.
+- **Refunds** are done from their row (**Refund**), not in Stripe. They are emailed and the place is released. **Make a new link** stops the old link working at once if it gets shared too widely.
+- **Download as a spreadsheet** gives the list of everyone who registered.
+
 ## 6. Lifting orders: the full guide to the spreadsheet
 
 A lifting order is the list of who lifts when. The website builds a clean public page from a Google Sheet that you keep up to date. Each competition has its own sheet and its own page at `/lifting-order/<web-address-ending>`.

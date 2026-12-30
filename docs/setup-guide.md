@@ -442,3 +442,24 @@ An admin adds someone on the editor's **Users** tab: the site saves their email 
 Google: the invitation link signs the person in and asks them to choose a password, with a **Skip: I will sign in with Google** option for anyone who would rather use their Google account. A Google sign-in with the same email address reaches the same login (Supabase joins accounts that share a verified email). Test this once with a real Google account before relying on it.
 
 Things to know: the person who is invited is the only one who can use their link, it works once, and Supabase limits how many auth emails go out per hour (the editor says so if you hit it; wait and press **Send sign-in email**). To remove someone, remove them on the Users tab: that cuts access at once, and the login left behind in Supabase can change nothing without a place on the list. Tests: `docs/entry-system/invite-editor.test.mjs`.
+
+## Part 18: Paid courses (the referees course and exam)
+
+An event on the calendar can take paid registrations through **one private link**. People fill in their name, email, British Powerlifting membership number and date of birth, tick that they have been a member for two years without a break, and pay through Stripe. The page refuses anyone who will not be 18 on the day of the exam, and tells them the date they become eligible. The entries team sees everyone on the event's **Registration** tab, can email invitations, and can refund from there, so nobody needs to open Stripe.
+
+**Setting it up (once)**
+1. Run `docs/referee-course.sql` in the SQL editor (or re-run the all-in-one `supabase/entry-system.sql`, which includes it).
+2. **Edge Functions > Create a new function** called `course`. Paste in all of `supabase/functions/course/index.ts`. Switch **Verify JWT** **off** (visitors have the private link, and the team actions check the caller's login inside). It uses the same secrets as the other functions (`STRIPE_SECRET_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `NOTIFY_TO`, `SITE_URL`, `ALLOWED_ORIGIN`).
+3. Open the existing `stripe-webhook` function and paste in the new `supabase/functions/stripe-webhook/index.ts`, over the old one. It now also handles course payments and refunds. Nothing changes in Stripe: it is the same webhook and the same events.
+
+**Running a course**
+1. Add the course on the **Calendar** as an event (date, times, place), then open it and choose the **Registration** tab.
+2. Set the fee (£50 by default), places if you want a limit, the **course WhatsApp group link**, and any extra note (what to bring). Click **Make the private link**, switch **Registration is open** on, and **Save settings**.
+3. Either **Copy link** into your own email, or paste email addresses into **Email invitations**. Each person gets their own email with the date, time, place, fee, the IPF Technical Rules line (linked to the IPF site), a note that the exam is taken online on a laptop or tablet (not a phone), and the link. The WhatsApp link is not in it.
+4. When someone pays they are sent a confirmation with the WhatsApp link and a receipt, and the entries inbox gets a note. The registration appears on the tab.
+5. **Check membership:** the site cannot see British Powerlifting's records. Check each person's membership number there, and tick **Membership checked** on the tab. They must have been a member for two years without a break.
+6. **Refunds:** click **Refund** on their row. The money goes back through Stripe, they are emailed, and their place is released. Stripe keeps its fee.
+
+**Test it once** before the real thing: set the fee to £1, register with your own details, check both emails arrive, then refund yourself from the tab and put the fee back to £50.
+
+**Good to know.** A wrong or old link shows "This link does not look right". **Make a new link** stops the old one working at once (people who have paid are not affected). An unfinished payment holds a place for 30 minutes. The same email address or membership number cannot register twice while a paid place stands. Dates of birth are stored for the entries team only and are never published.

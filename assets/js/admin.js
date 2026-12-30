@@ -387,7 +387,7 @@
     sb.from("competitions").select("*").eq("id", args[0]).maybeSingle().then(function (res) {
       var c = ok(res);
       if (!c) return panel.replaceChildren(panelHead("Not found"), el("p", null, "That item no longer exists."), backLink());
-      renderEditor(panel, c, c.kind === "event" ? "event" : "competition", args[1] === "entries" ? "entries" : args[1] === "volunteers" ? "volunteers" : args[1] === "lifting" ? "lifting" : args[1] === "lifting-done" ? "lifting-done" : args[1] === "discounts" ? "discounts" : args[1] === "money" ? "money" : args[1] === "extras" ? "extras" : args[1] === "waiting" ? "waiting" : args[1] === "results" ? "results" : "details");
+      renderEditor(panel, c, c.kind === "event" ? "event" : "competition", args[1] === "entries" ? "entries" : args[1] === "volunteers" ? "volunteers" : args[1] === "lifting" ? "lifting" : args[1] === "lifting-done" ? "lifting-done" : args[1] === "discounts" ? "discounts" : args[1] === "money" ? "money" : args[1] === "extras" ? "extras" : args[1] === "waiting" ? "waiting" : args[1] === "results" ? "results" : args[1] === "registration" ? "registration" : "details");
     }).catch(function (e) { panel.replaceChildren(el("p", { class: "form-error" }, friendly(e)), backLink()); });
   }
 
@@ -601,7 +601,12 @@
       if (canComp()) tabs.appendChild(el("a", { href: "#competitions/" + c.id + "/results", "aria-current": tab === "results" ? "page" : null }, "Results"));
       panel.appendChild(tabs);
     }
+    if (!isNew && isEvent && canEntry()) {            // an event can take paid registrations through a private link (the referees course)
+      panel.appendChild(el("nav", { class: "admin-tabs subtabs", "aria-label": c.name }, el("a", { href: "#competitions/" + c.id, "aria-current": tab !== "registration" ? "page" : null }, "Details"),
+        el("a", { href: "#competitions/" + c.id + "/registration", "aria-current": tab === "registration" ? "page" : null }, "Registration")));
+    }
     panel.appendChild(view);
+    if (tab === "registration" && !isNew && isEvent && canEntry()) return renderRegistrationTab(view, c);
     if (tab === "entries" && !isNew && !isEvent) return renderEntriesTab(view, c);
     if (tab === "waiting" && !isNew && !isEvent) return renderWaitingTab(view, c);
     if (tab === "volunteers" && !isNew && !isEvent) return renderVolunteersTab(view, c);
@@ -2518,6 +2523,135 @@
           .then(function () { toast("Recorded."); done(); });
       }
     });
+  }
+
+  // ---- paid course registrations (an event with a private payment link: the referees course and exam) --------------------------
+  // Settings (price, places, WhatsApp group, note), the private link to copy into emails, an invitation box (each person gets their own email),
+  // and the list of everyone who registered, with a tick for "membership checked" and a Refund button that works through Stripe.
+  var COURSE_WORDS = { not_admin: "You do not have permission to do that.", not_allowed: "You do not have permission to do that. Sign out and in again.", bad_emails: "Some of those are not email addresses.", no_emails: "Paste at least one email address.",
+    too_many: "That is too many at once. Send up to 150 at a time.", no_link: "Make the private link first.", not_open: "Switch registration on (and save) before inviting people.", no_course: "This event could not be found.",
+    not_paid: "That registration has not been paid, so there is nothing to refund.", nothing_left: "There is nothing left to refund.", not_found: "That registration could not be found.", stripe_failed: "Stripe would not refund it." };
+  function courseCall(body) {
+    return sb.auth.getSession().then(function (g) {
+      var token = g.data && g.data.session && g.data.session.access_token;
+      return fetch((window.YNEPF_CONFIG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/course", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.YNEPF_CONFIG.supabaseAnonKey || "", Authorization: "Bearer " + (token || "") }, body: JSON.stringify(body) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        if (r.status === 404 && !b.error) throw new Error("The course function is not set up yet. Deploy the course function in Supabase (see the setup guide, Part 18).");
+        if (!r.ok || b.ok === false) { var e = new Error((b.message && b.error === "stripe_failed" ? "Stripe said: " + b.message : COURSE_WORDS[b.error]) || "That did not work. Please try again."); e.bad = b.bad; throw e; }
+        return b;
+      });
+    }, function () { throw new Error("Could not reach the site. Check your connection and try again."); });
+  }
+  var REG_STATUS = { paid: ["Paid", "tag tag-open"], pending: ["Not paid yet", "tag"], refunded: ["Refunded", "tag tag-full"], failed: ["Payment failed", "tag tag-shut"], expired: ["Did not finish", "tag"] };
+  function renderRegistrationTab(view, c) {
+    view.replaceChildren(el("p", null, "Loading…"));
+    var S = null, R = [];
+    function load() {
+      return Promise.all([
+        sb.from("course_settings").select("*").eq("event_id", c.id).maybeSingle(),
+        sb.from("course_registrations").select("*").eq("event_id", c.id).order("created_at", { ascending: false })
+      ]).then(function (r) { S = r[0].error ? null : r[0].data; R = ok(r[1]); if (r[0].error) throw r[0].error; });
+    }
+    function linkUrl() { return new URL("../course?c=" + encodeURIComponent(c.slug || "") + "&k=" + encodeURIComponent(S.link_key), location.href).href; }
+    function fail(e) { toast(friendly(e), "error"); }
+
+    function draw() {
+      var paid = R.filter(function (r) { return r.status === "paid"; });
+      var settings = S || { open: false, price_pence: 5000, capacity: null, whatsapp_url: "", note: "", link_key: "", invited_count: 0 };
+      var open = el("input", { type: "checkbox", id: "cr-open" }); open.checked = !!settings.open;
+      var price = el("input", { class: "control", id: "cr-price", type: "number", min: "1", max: "1000", step: "0.01", value: poundsInput(settings.price_pence), style: "max-width:9rem" });
+      var cap = el("input", { class: "control", id: "cr-cap", type: "number", min: "1", step: "1", value: settings.capacity || "", style: "max-width:9rem" });
+      var wa = el("input", { class: "control", id: "cr-wa", type: "url", placeholder: "https://chat.whatsapp.com/…", value: settings.whatsapp_url || "" });
+      var note = el("textarea", { class: "control", id: "cr-note", rows: "3", maxlength: "1500" }, settings.note || "");
+      var err = el("p", { class: "form-error", role: "alert", hidden: true });
+      var save = btn("Save settings", function () {
+        var p = Math.round(Number(price.value) * 100), n = cap.value === "" ? null : Math.round(Number(cap.value)), w = wa.value.trim();
+        err.hidden = true;
+        if (!(p >= 100 && p <= 100000)) { err.textContent = "Enter a price between £1 and £1,000."; err.hidden = false; return price.focus(); }
+        if (n !== null && !(n >= 1)) { err.textContent = "Places must be a whole number, or left empty for no limit."; err.hidden = false; return cap.focus(); }
+        if (w && !/^https:\/\//i.test(w)) { err.textContent = "The WhatsApp link must start with https://"; err.hidden = false; return wa.focus(); }
+        if (open.checked && !(S && S.link_key)) { err.textContent = "Make the private link first, then switch registration on."; err.hidden = false; return; }
+        save.disabled = true;
+        sb.from("course_settings").upsert({ event_id: c.id, open: open.checked, price_pence: p, capacity: n, whatsapp_url: w, note: note.value.trim(), updated_at: new Date().toISOString() }).then(ok)
+          .then(load).then(function () { toast("Saved."); draw(); }).catch(function (e) { save.disabled = false; fail(e); });
+      }, "btn-primary");
+
+      // the private link
+      var link = null;
+      if (S && S.link_key) {
+        var field = el("input", { class: "control", id: "cr-link", type: "text", readonly: "readonly", value: linkUrl(), "aria-label": "Private payment link", onfocus: function (e) { e.target.select(); } });
+        link = el("div", null, el("div", { class: "field" }, el("label", { for: "cr-link" }, "Private payment link"),
+          el("p", { class: "help" }, "Anyone with this link can register and pay. It is not shown anywhere on the website. Copy it into an email."), field),
+          el("div", { class: "actions" }, btn("Copy link", function () { copyText(field.value); }, "btn-secondary"),
+            btn("Make a new link…", function () {
+              openForm({ title: "Make a new link?", saveLabel: "Make a new link", danger: true, fields: [], intro: "The old link stops working straight away. Use this if the link has been shared too widely. People who have already paid are not affected.",
+                onSave: function () { return sb.rpc("course_link_new", { p_event: c.id }).then(ok).then(load).then(function () { toast("New link made. Send it to people instead of the old one."); draw(); }); } });
+            }, "btn-ghost")));
+      } else {
+        link = el("div", null, el("p", { class: "help" }, "Make the private link to start. It is the only way in: it is not shown anywhere on the website."),
+          el("div", { class: "actions" }, btn("Make the private link", function (ev) { ev.target.disabled = true; sb.rpc("course_link_new", { p_event: c.id }).then(ok).then(load).then(function () { toast("Link made."); draw(); }).catch(function (e) { ev.target.disabled = false; fail(e); }); }, "btn-primary")));
+      }
+
+      // invitations
+      var emails = el("textarea", { class: "control", id: "cr-emails", rows: "4", placeholder: "ada@example.com, bo@example.org" });
+      var inviteOut = el("p", { class: "form-error", role: "alert", hidden: true });
+      var canInvite = S && S.link_key && S.open;
+      var send = btn("Send invitations", function () {
+        inviteOut.hidden = true;
+        if (!emails.value.trim()) { inviteOut.textContent = "Paste at least one email address."; inviteOut.hidden = false; return emails.focus(); }
+        send.disabled = true; send.textContent = "Sending…";
+        courseCall({ action: "send_invites", event_id: c.id, emails: emails.value }).then(function (b) {
+          toast(b.sent + (b.sent === 1 ? " invitation sent." : " invitations sent.") + (b.failed && b.failed.length ? " These failed: " + b.failed.join(", ") : ""), b.failed && b.failed.length ? "error" : undefined);
+          if (b.failed && b.failed.length) emails.value = b.failed.join(", "); else emails.value = "";
+          return load().then(draw);
+        }).catch(function (e) { send.disabled = false; send.textContent = "Send invitations"; inviteOut.textContent = e.message + (e.bad && e.bad.length ? " (" + e.bad.join(", ") + ")" : ""); inviteOut.hidden = false; });
+      }, "btn-primary", { disabled: !canInvite });
+
+      // the list
+      var items = R.filter(function (r) { return r.status !== "expired" && r.status !== "pending"; });
+      var table = items.length ? el("div", { class: "table-scroll" }, el("table", { class: "admin-table" }, el("caption", { class: "visually-hidden" }, "Registrations"),
+        el("thead", null, el("tr", null, ["Name", "Email", "Membership no.", "Age on the day", "Membership checked", "Status", "Paid", "Actions"].map(function (h) { return el("th", { scope: "col" }, h); }))),
+        el("tbody", null, items.map(function (r) {
+          var chk = el("input", { type: "checkbox", "aria-label": "Membership checked for " + r.full_name, onchange: function () {
+            chk.disabled = true; sb.from("course_registrations").update({ membership_checked: chk.checked }).eq("id", r.id).then(ok).then(function () { r.membership_checked = chk.checked; chk.disabled = false; }).catch(function (e) { chk.checked = !chk.checked; chk.disabled = false; fail(e); });
+          } }); chk.checked = !!r.membership_checked;
+          var st = REG_STATUS[r.status] || [r.status, "tag"];
+          return el("tr", null, el("th", { scope: "row" }, r.full_name), el("td", null, r.email), el("td", null, r.bp_number), el("td", null, String(r.age_on_day)),
+            el("td", null, chk), el("td", null, el("span", { class: st[1] }, st[0])), el("td", null, r.paid_at ? money(r.amount_pence) + " · " + when(r.paid_at) : "–"),
+            el("td", null, r.status === "paid" ? btn("Refund…", function () {
+              openForm({ title: "Refund " + r.full_name + "?", saveLabel: "Refund " + money(r.amount_pence - (r.refunded_pence || 0)), danger: true,
+                intro: "The money goes back to the card they paid with, and their place is released. Stripe keeps its processing fee. This cannot be undone.",
+                fields: [{ name: "reason", label: "Reason (optional)", help: "Shown to them in the refund email." }, { name: "notify", label: "Email them to say they have been refunded", type: "checkbox", default: true }],
+                onSave: function (v) { return courseCall({ action: "refund", registration_id: r.id, reason: v.reason || "", notify: !!v.notify }).then(function () { toast("Refunded."); return load().then(draw); }); } });
+            }, "btn-secondary") : null));
+        })))) : el("p", { class: "panel-intro" }, "Nobody has registered yet.");
+      var dl = btn("Download as a spreadsheet", function () {
+        var head = ["Name", "Email", "Membership number", "Date of birth", "Age on the day", "Membership declared", "Membership checked", "Status", "Paid (GBP)", "Paid at", "Refunded (GBP)"];
+        var lines = [head.map(csvCell).join(",")].concat(items.map(function (r) { return [r.full_name, r.email, r.bp_number, r.date_of_birth, r.age_on_day, r.membership_declared ? "Yes" : "No", r.membership_checked ? "Yes" : "No", (REG_STATUS[r.status] || [r.status])[0], (r.amount_pence / 100).toFixed(2), r.paid_at || "", ((r.refunded_pence || 0) / 100).toFixed(2)].map(csvCell).join(","); }));
+        var a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" })), download: (c.slug || "course") + "-registrations.csv" }); document.body.appendChild(a); a.click(); a.remove();
+      }, "btn-secondary");
+
+      view.replaceChildren(
+        el("p", { class: "panel-intro" }, "People pay for this event through one private link. Set it up, copy the link or email invitations from here, and see everyone who has registered below."),
+        el("h2", { class: "form-heading" }, "Settings"),
+        el("div", { class: "field field-check" }, open, el("div", null, el("label", { for: "cr-open" }, "Registration is open"), el("p", { class: "help" }, "Switch this off to stop new registrations. The link stays the same."))),
+        el("div", { class: "field" }, el("label", { for: "cr-price" }, "Course fee (£)"), price),
+        el("div", { class: "field" }, el("label", { for: "cr-cap" }, "Places (optional)"), el("p", { class: "help" }, "Leave empty for no limit."), cap),
+        el("div", { class: "field" }, el("label", { for: "cr-wa" }, "Course WhatsApp group link"), el("p", { class: "help" }, "Only sent in the confirmation email, once someone has paid."), wa),
+        el("div", { class: "field" }, el("label", { for: "cr-note" }, "Extra note (optional)"), el("p", { class: "help" }, "Shown on the registration page and in both emails, for example what to bring."), note),
+        err, el("div", { class: "actions" }, save),
+        el("h2", { class: "form-heading" }, "Private link"), link,
+        el("h2", { class: "form-heading" }, "Email invitations"),
+        el("p", { class: "help" }, "Paste the email addresses of the people you want to invite. Each person gets their own email with the date, time, place, fee and the link, and nobody sees anyone else’s address. The WhatsApp link is not in it: they get that once they have paid." + (S && S.invited_count ? " So far " + S.invited_count + " sent" + (S.last_invited_at ? ", the last on " + when(S.last_invited_at) : "") + "." : "")),
+        canInvite ? null : el("p", { class: "help" }, "Make the private link and switch registration on (and save) to send invitations."),
+        el("div", { class: "field" }, el("label", { for: "cr-emails" }, "Email addresses"), el("p", { class: "help" }, "Separate them with commas, spaces or new lines."), emails),
+        inviteOut, el("div", { class: "actions" }, send),
+        el("h2", { class: "form-heading" }, "Registrations"),
+        el("p", { class: "help" }, paid.length + (paid.length === 1 ? " person has" : " people have") + " paid" + (settings.capacity ? " of " + settings.capacity + " places" : "") + ". Tick “Membership checked” once you have checked their British Powerlifting record (they must have been a member for two years without a break)."),
+        table, items.length ? el("div", { class: "actions" }, dl) : null);
+    }
+    load().then(draw).catch(function (e) { view.replaceChildren(el("p", { class: "form-error" }, friendly(e))); });
   }
 
   // ---- discount codes --------------------------------------------------------------------------
