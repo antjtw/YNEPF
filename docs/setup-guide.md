@@ -455,7 +455,7 @@ An event on the calendar can take paid registrations through **one private link*
 **Running a course**
 1. Add the course on the **Calendar** as an event (date, times, place), then open it and choose the **Registration** tab.
 2. Set the fee (£50 by default), places if you want a limit, the **course WhatsApp group link**, and any extra note (what to bring). Click **Make the private link**, switch **Registration is open** on, and **Save settings**.
-3. Either **Copy link** into your own email, or paste email addresses into **Email invitations**. Each person gets their own email with the date, time, place, fee, the IPF Technical Rules line and the link. The WhatsApp link is not in it.
+3. Either **Copy link** into your own email, or paste email addresses into **Email invitations**. Each person gets their own email with the date, time, place, fee, the IPF Technical Rules line (linked to the IPF site), a note that the exam is taken online on a laptop or tablet (not a phone), and the link. The WhatsApp link is not in it.
 4. When someone pays they are sent a confirmation with the WhatsApp link and a receipt, and the entries inbox gets a note. The registration appears on the tab.
 5. **Check membership:** the site cannot see British Powerlifting's records. Check each person's membership number there, and tick **Membership checked** on the tab. They must have been a member for two years without a break.
 6. **Refunds:** click **Refund** on their row. The money goes back through Stripe, they are emailed, and their place is released. Stripe keeps its fee.

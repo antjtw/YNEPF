@@ -43,7 +43,7 @@ let r = await send(paidEvent()); assert.strictEqual(r.res.status, 200);
 assert.deepStrictEqual(r.s.of(/course_paid/)[0].body, { p_session: "cs_1", p_pi: "pi_1", p_fee: 120, p_brand: "visa", p_last4: "4242", p_receipt: "https://r/1" });
 const mails = r.s.of(/resend/); assert.deepStrictEqual(mails.map((m) => m.body.to), [["ada@x.com"], ["team@ynepf.co.uk"]]);
 const [toPerson, toTeam] = mails.map((m) => m.body);
-for (const needle of ["https://chat.whatsapp.com/abc", "6 March 2027", "10am to 4pm", "Hirst Welfare Centre", "£50", "IPF Technical Rules", "Bring a pen.", "https://r/1"]) assert((toPerson.html + toPerson.text).includes(needle), "the confirmation has: " + needle);
+for (const needle of ["https://chat.whatsapp.com/abc", "6 March 2027", "10am to 4pm", "Hirst Welfare Centre", "£50", "IPF Technical Rules", "powerlifting.sport/rules/codes/info/technical-rules", "laptop or a suitable tablet", "Bring a pen.", "https://r/1"]) assert((toPerson.html + toPerson.text).includes(needle), "the confirmation has: " + needle);
 for (const needle of ["Ada Lovelace", "BP1", "ada@x.com", "36", "membership"]) assert((toTeam.html + toTeam.text).includes(needle), "the team email has: " + needle);
 assert(!r.s.calls.some((c) => c.entryPath), "a course payment never touches the competition entry tables");
 // the same message again, or a repeat of the payment: nothing is sent twice

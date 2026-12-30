@@ -79,7 +79,7 @@ r = await run(inv); assert.deepStrictEqual([r.res.status, r.body.sent, r.body.fa
 const mails = r.s.of(/resend/); assert.strictEqual(mails.length, 2, "one email each, deduplicated");
 assert.deepStrictEqual(mails.map((m) => m.body.to), [["ada@x.com"], ["bo@y.com"]], "each person is the only recipient: nobody sees anyone else's address");
 const m0 = mails[0].body; assert(m0.html.includes("/course?c=referees-course&amp;k=" + "k".repeat(64)) || m0.html.includes("/course?c=referees-course&k=" + "k".repeat(64)), "the private link is in the email");
-for (const needle of ["6 March 2027", "10am to 4pm", "Hirst Welfare Centre", "£50", "IPF Technical Rules", "18 or over", "two years", "Bring a pen."]) assert(m0.text.includes(needle) || m0.html.includes(needle), "the invitation says: " + needle);
+for (const needle of ["6 March 2027", "10am to 4pm", "Hirst Welfare Centre", "£50", "IPF Technical Rules", "powerlifting.sport/rules/codes/info/technical-rules", "laptop or a suitable tablet", "A phone will not be suitable", "18 or over", "two years", "Bring a pen."]) assert(m0.text.includes(needle) || m0.html.includes(needle), "the invitation says: " + needle);
 assert(!/chat\.whatsapp/.test(m0.html + m0.text), "no WhatsApp link until they have paid");
 assert.deepStrictEqual(r.s.of(/course_invited/)[0].body, { p_event: "ev1", p_n: 2 });
 r = await run({ ...inv, emails: "ok@x.com, nope" }); assert.deepStrictEqual([r.res.status, r.body.error, r.body.bad], [400, "bad_emails", ["nope"]]); assert.strictEqual(r.s.of(/resend/).length, 0, "nothing is sent if any address is wrong");

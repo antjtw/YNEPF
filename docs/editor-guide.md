@@ -259,7 +259,7 @@ Join on Zoom: [click here](https://zoom.us/j/123456789)
 
 Open the event and choose the **Registration** tab (entries team and admins). Set the fee (£50 by default), the number of places if you want a limit, the **course WhatsApp group link** and any extra note, then **Make the private link**, switch **Registration is open** on and **Save settings**.
 
-- **The private link** is the only way in. It is not shown anywhere on the website. **Copy link** and put it in your own email, or paste email addresses into **Email invitations** and each person gets their own email with the date, time, place, fee, the IPF Technical Rules line and the link. The WhatsApp link is not in the invitation.
+- **The private link** is the only way in. It is not shown anywhere on the website. **Copy link** and put it in your own email, or paste email addresses into **Email invitations** and each person gets their own email with the date, time, place, fee, the IPF Technical Rules line (linked to the IPF site), a note that the exam is taken online on a laptop or tablet (not a phone), and the link. The WhatsApp link is not in the invitation.
 - **The checks.** People give their name, email, British Powerlifting membership number and date of birth, and tick that they have been a member for two years without a break. Anyone who will not be 18 on the day of the exam is stopped and told the date they become eligible.
 - **After they pay** they are emailed a confirmation with the WhatsApp link and a receipt, and the entries inbox gets a note.
 - **Membership checked.** The site cannot see British Powerlifting's records. Check the membership number there, then tick **Membership checked** on their row.

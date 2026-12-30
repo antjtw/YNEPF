@@ -335,7 +335,9 @@ const cClock = (t?: string | null): string => {
   return (h % 12 || 12) + (mi === "00" ? "" : ":" + mi) + (h >= 12 ? "pm" : "am");
 };
 export const courseTimes = (start?: string | null, end?: string | null): string => { const s = cClock(start), e = cClock(end); return s && e && s !== e ? `${s} to ${e}` : s; };
-const RULES_LINE = "The course is based on the latest IPF Technical Rules book, so get studying.";
+const IPF_RULES_URL = "https://www.powerlifting.sport/rules/codes/info/technical-rules";
+const rulesLine = (): string => `The course is based on the latest ${a(IPF_RULES_URL, "IPF Technical Rules book")}, so get studying.`;
+const ONLINE = "The exam is taken online. Please bring a laptop or a suitable tablet that can get on the internet and has a web browser. A phone will not be suitable.";
 const ELIGIBILITY = "To sit the exam you need to be 18 or over on the day of the exam, and to have been a British Powerlifting member for the last two years without a break.";
 type CourseInfo = { course: string; date: string; times?: string; venue?: string; address?: string; mapUrl?: string };
 const where = (o: CourseInfo): string => [o.venue, o.address].filter(Boolean).join(", ");
@@ -350,8 +352,9 @@ export function courseInviteEmail(o: CourseInfo & { feePence: number; link: stri
       ["h1", `${o.course}: your place`],
       ["p", `Thank you for signing up to the ${b(o.course)}. Here is everything you need, and the link to secure your place.`],
       courseDetails(o, [["Course fee", cgbp(o.feePence)]]),
-      ["p", esc(RULES_LINE)],
+      ["p", rulesLine()],
       ["note", esc(ELIGIBILITY), "info"],
+      ["note", esc(ONLINE), "warn"],
       ["button", `Register and pay ${cgbp(o.feePence)}`, o.link, "fallback"],
       ["p", `Once you have paid, we will email you a confirmation with a link to join the course WhatsApp group. Our technical officer, who runs the course, is in there and is happy to answer any questions ahead of time.`],
       ...(o.note ? [["p", esc(o.note)] as Block] : []),
@@ -370,7 +373,8 @@ export function courseConfirmationEmail(o: CourseInfo & { name: string; pence: n
       ["h1", `You're booked, ${first}.`],
       ["p", `Your place on the ${b(o.course)} is confirmed and paid for. Thank you.`],
       courseDetails(o, [["Paid", cgbp(o.pence)]]),
-      ["p", esc(RULES_LINE)],
+      ["p", rulesLine()],
+      ["note", esc(ONLINE), "warn"],
       ...(o.whatsappUrl ? [
         ["p", "<b>Join the course WhatsApp group.</b> Our technical officer, who runs the course, is in there and is happy to answer any questions before the day."] as Block,
         ["button", "Join the WhatsApp group", o.whatsappUrl, "fallback"] as Block,
