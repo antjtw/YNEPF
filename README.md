@@ -314,6 +314,10 @@ news, users and more) is in [`docs/editor-guide.md`](docs/editor-guide.md).
   start time and an optional end time (UK time). It has
   no entry window, waiting list, lifting order or results link. Events sit in the
   same Upcoming and Past lists as competitions and archive themselves the same way.
+  **Paid courses.** An event can also take paid registrations (the referees course
+  and exam) through one private link: open the event, then its *Registration* tab.
+  See `docs/setup-guide.md` Part 18 (the `course` function, `docs/referee-course.sql`
+  and the updated `stripe-webhook`).
   They live in the same `competitions` table with `kind = 'event'`.
   A competition moves to *Past competitions* automatically once its last day has
   passed. That tab shows a row of years (newest first, only years that have past

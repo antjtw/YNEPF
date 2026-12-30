@@ -2,14 +2,16 @@
 // The functions are pasted into Supabase one at a time and cannot import each other, so this keeps the copies identical.
 //   supabase/email/template.ts      -> every function that sends email (the layout, buttons, and the HTML + plain text renderer)
 //   supabase/email/entry-emails.ts  -> entry-checkout, stripe-webhook, entry-refund (confirmation, refund and "new entry" emails)
+//   supabase/email/course-emails.ts -> course, stripe-webhook (the referee course invitation, confirmation, refund and team emails)
 //   supabase/qr/qr.ts              -> waitlist (the QR code in the day pass email), and assets/js/qr.js (the same code, for the pass page)
 // Run after editing any of them:  node scripts/sync-email-template.mjs      (add --check to only test that the copies match)
 import fs from "node:fs";
 const root = new URL("../supabase/", import.meta.url);
 const fn = (n) => new URL(`functions/${n}/index.ts`, root);
 const regions = [
-  { name: "email template", from: "email/template.ts", to: ["waitlist", "stripe-webhook", "entry-checkout", "entry-refund", "send-contact"] },
+  { name: "email template", from: "email/template.ts", to: ["waitlist", "stripe-webhook", "entry-checkout", "entry-refund", "send-contact", "course"] },
   { name: "entry emails", from: "email/entry-emails.ts", to: ["stripe-webhook", "entry-checkout", "entry-refund"] },
+  { name: "course emails", from: "email/course-emails.ts", to: ["course", "stripe-webhook"] },
   { name: "qr code maker", from: "qr/qr.ts", to: ["waitlist"] },       // day pass QR codes: the PNG for the email
 ];
 const check = process.argv.includes("--check");
