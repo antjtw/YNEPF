@@ -47,7 +47,7 @@
       case "invalid_name": return ["full_name", "Enter your full name."];
       case "invalid_email": return ["email", "Enter an email address like name@example.com."];
       case "invalid_bp_number": return ["bp_number", "Enter your British Powerlifting membership number, using letters, numbers and dashes only."];
-      case "invalid_dob": return ["date_of_birth", "Enter your date of birth, like 14 03 1990."];
+      case "invalid_dob": return ["date_of_birth", "Enter your date of birth as a real date, for example 27 3 1990."];
       case "already_registered": return ["", "Someone has already registered and paid with that email address or membership number. If this is you, your confirmation email has been sent. If you think this is a mistake, please contact the team."];
       case "full": return ["", "Sorry, every place on this course has been taken. Please contact the team to be put on a list for the next one."];
       case "closed": return ["", "Registration for this course has now closed."];
@@ -66,6 +66,26 @@
     var wrap = field ? document.querySelector('[data-field="' + field + '"]') : null; if (wrap) wrap.classList.add("has-error");
     var input = field === "membership" ? $("membership") : field ? $(field) : null; if (input) input.focus();
   }
+
+  // ---- date of birth: three boxes, the same as the entry form ----
+  function dobISO() {
+    var d = +$("dob-dd").value, m = +$("dob-mm").value, y = +$("dob-yyyy").value;
+    if (!d || !m || !y || $("dob-yyyy").value.trim().length !== 4) return null;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2);
+  }
+  // the date they turn 18, as YYYY-MM-DD
+  function eighteenth(iso) { return (+iso.slice(0, 4) + 18) + iso.slice(4); }
+  // Says at once, as the date is typed, if they will not be 18 on the day of the exam.
+  function checkAge() {
+    var box = $("date_of_birth-error"), wrap = document.querySelector('[data-field="date_of_birth"]'), iso = dobISO();
+    if (iso && course && eighteenth(iso) > course.start_date) {
+      box.textContent = words({ error: "under_18", exam_date: course.start_date, eligible_from: eighteenth(iso) })[1]; box.hidden = false; wrap.classList.add("has-error"); return true;
+    }
+    box.hidden = true; box.textContent = ""; wrap.classList.remove("has-error"); return false;
+  }
+  ["dob-dd", "dob-mm", "dob-yyyy"].forEach(function (id) { $(id).addEventListener("input", checkAge); $(id).addEventListener("change", checkAge); });
 
   // ---- the page -------------------------------------------------------------------------------------------------------
   function dd(label, value) {
@@ -97,14 +117,13 @@
   $("course-form").addEventListener("submit", function (e) {
     e.preventDefault(); clearErrors();
     var v = function (id) { return $(id).value.trim(); };
-    var name = v("full_name"), email = v("email"), bp = v("bp_number"), dob = $("date_of_birth").value, ok = $("membership").checked;
+    var name = v("full_name"), email = v("email"), bp = v("bp_number"), dob = dobISO(), ok = $("membership").checked;
     // quick checks so people do not wait for the server; the server checks them all again
     if (!name) return fail("full_name", "Enter your full name.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("email", "Enter an email address like name@example.com.");
     if (!/^[A-Za-z0-9\/-]{3,20}$/.test(bp.replace(/\s+/g, ""))) return fail("bp_number", "Enter your British Powerlifting membership number, using letters, numbers and dashes only.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return fail("date_of_birth", "Enter your date of birth.");
-    var examDay = new Date(course.start_date + "T00:00:00Z"), born = new Date(dob + "T00:00:00Z"), eighteen = new Date(born); eighteen.setUTCFullYear(born.getUTCFullYear() + 18);
-    if (eighteen > examDay) return fail("date_of_birth", words({ error: "under_18", exam_date: course.start_date, eligible_from: eighteen.toISOString().slice(0, 10) })[1]);
+    if (!dob) return fail("date_of_birth", "Enter your date of birth as a real date, for example 27 3 1990.");
+    if (checkAge()) return $("date_of_birth").focus();
     if (!ok) return fail("membership", words({ error: "membership_not_confirmed" })[1]);
     var btn = $("pay-btn"); btn.disabled = true; var label = btn.textContent; btn.textContent = "Taking you to payment…";
     call({ action: "register", slug: slug, key: key, full_name: name, email: email, bp_number: bp, date_of_birth: dob, membership_declared: true }).then(function (b) {
