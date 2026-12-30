@@ -147,10 +147,16 @@
             <input id="bp_number" name="bp_number" type="text" autocapitalize="characters" spellcheck="false" maxlength="20" required aria-describedby="bp_number-help">
           </div>
           <div class="field" data-field="date_of_birth">
-            <label for="date_of_birth">Date of birth</label>
-            <p class="help" id="dob-help">We use this to check you will be 18 on the day of the exam. We do not publish it.</p>
-            <p class="field-error" id="date_of_birth-error" hidden></p>
-            <input id="date_of_birth" name="date_of_birth" type="date" autocomplete="bday" min="1900-01-01" required aria-describedby="dob-help">
+            <fieldset class="choice" id="date_of_birth" tabindex="-1">
+              <legend>Date of birth</legend>
+              <p class="help">For example, 27 3 1990. We use it to check you will be 18 on the day of the exam. It is never published.</p>
+              <p class="field-error" id="date_of_birth-error" hidden></p>
+              <div style="display:flex;gap:1rem;flex-wrap:wrap">
+                <div class="date-part"><label for="dob-dd">Day</label><input id="dob-dd" type="text" inputmode="numeric" maxlength="2" size="3" autocomplete="bday-day"></div>
+                <div class="date-part"><label for="dob-mm">Month</label><input id="dob-mm" type="text" inputmode="numeric" maxlength="2" size="3" autocomplete="bday-month"></div>
+                <div class="date-part"><label for="dob-yyyy">Year</label><input id="dob-yyyy" type="text" inputmode="numeric" maxlength="4" size="5" autocomplete="bday-year"></div>
+              </div>
+            </fieldset>
           </div>
           <div class="field" data-field="membership">
             <p class="field-error" id="membership-error" hidden></p>
