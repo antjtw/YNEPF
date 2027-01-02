@@ -220,6 +220,10 @@ Visitors can see up to four buttons on a competition card:
 
 ---
 
+### The waiting list when entries close
+
+When entries close, the waiting list closes with them. Anyone still waiting, or holding an offer they have not taken up, is emailed once to say a place did not come up this time (with the competitions still open and the next one to open), and pending offers are cancelled. You get a short note in the entries inbox. On the competition's **Waiting list** tab the list stays as a record: the people show as *Not offered a place (entries closed)*, and nobody on it is offered a place any more.
+
 ## 5. Calendar: other events (AGMs, referee courses)
 
 Not everything on the calendar is a competition. Use **Add another event** (next to *Add competition*) for AGMs, EGMs, referee courses, committee meetings open to members, and similar.

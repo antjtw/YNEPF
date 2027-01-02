@@ -472,6 +472,35 @@ export function expiredEmail(o: Who & { slug: string; siteUrl: string }): EmailS
   };
 }
 
+// Entries have closed and nobody on the waiting list was offered a place (or the offer they held is now cancelled).
+export type OtherComp = { name: string; date: string; closes?: string; link: string };
+export function waitlistClosedEmail(o: Who & { hadOffer: boolean; open: OtherComp[]; next?: { name: string; date: string; opens?: string; link: string }; calendarUrl: string }): EmailSpec {
+  const next = o.next ? [["p", `<b>Coming up next:</b> ${a(o.next.link, o.next.name)} on ${esc(o.next.date)}${o.next.opens ? `. Entries open on ${esc(o.next.opens)}` : ""}.`] as Block] : [];
+  return {
+    entriesEmail: o.entriesEmail, preheader: "Entries have closed and a place did not come up this time.",
+    why: "You are getting this email because you joined the waiting list for this competition.",
+    blocks: [
+      ["h1", "Sorry, a place did not come up this time"],
+      ["p", `${hi(o.name)}, entries for ${named(o)} have now closed, and a place did not become free for you from the waiting list. We are sorry we could not get you in, and thank you for waiting.`],
+      ...(o.hadOffer ? [["note", "The place we emailed you earlier has been cancelled now that entries have closed, so its link will no longer work.", "warn"] as Block] : []),
+      ...(o.open.length ? [
+        ["h2", "Still open for entries"] as Block,
+        ...o.open.map((c) => ["p", `${a(c.link, c.name)}, ${esc(c.date)}${c.closes ? `. Entries close on ${esc(c.closes)}` : ""}.`] as Block),
+      ] : []),
+      ...next,
+      ...(!o.open.length && !o.next ? [["p", "We will announce more competitions on the calendar soon."] as Block] : []),
+      ["button2", "See the calendar", o.calendarUrl],
+    ],
+  };
+}
+export function waitlistClosedNotification(o: { competition: string; told: number; failed: number; offersCancelled: number; deskUrl?: string }): EmailSpec {
+  return { internal: true, preheader: `${o.told} ${o.told === 1 ? "person was" : "people were"} told the waiting list has closed.`, blocks: [
+    ["h1", "Waiting list closed"],
+    ["p", `Entries for ${b(o.competition)} have closed. <b>${o.told} ${o.told === 1 ? "person" : "people"}</b> on the waiting list ${o.told === 1 ? "was" : "were"} emailed to say a place did not come up this time${o.offersCancelled ? `, and ${o.offersCancelled} pending ${o.offersCancelled === 1 ? "offer was" : "offers were"} cancelled` : ""}.${o.failed ? ` ${o.failed} could not be emailed and will be tried again.` : ""}`],
+    ["small", "The list is kept in the editor as a record, but nobody on it will be offered a place."],
+    ...(o.deskUrl ? [["button", "Open the waiting list", o.deskUrl] as Block] : [])] };
+}
+
 export function priorityEmail(o: Who & { link: string; windowStart: string; opens?: string; points?: boolean }): EmailSpec {
   return {
     entriesEmail: o.entriesEmail, preheader: `Enter ${o.competition} early, before general entry opens. Your link works once.`,
@@ -989,7 +1018,7 @@ if (typeof Deno !== "undefined") {
       const listRes = await rpc("waitlist_competitions", {});
       let ids: string[] = await listRes.json().catch(() => []);
       if (body.competition_id) ids = ids.filter((i) => i === body.competition_id);
-      const done = { offers: 0, reminders: 0, expired: 0, failed: 0, priority: 0, openipf: 0, closed: 0 };
+      const done = { offers: 0, reminders: 0, expired: 0, failed: 0, priority: 0, openipf: 0, closed: 0, waitlistClosed: 0 };
       for (const id of ids) {
         const c = await comp(id);
         if (!c) continue;
@@ -1039,6 +1068,29 @@ if (typeof Deno !== "undefined") {
           if (sent || !(info.people ?? []).length) await rpc("entries_closed_mark", { c: id });      // marked once anyone has been emailed, so nobody gets it twice
           if (sent || failed) await send(copy, `Entries closed email sent: ${c.name}`, entriesClosedNotification({ competition: c.name, sent, failed, orderPublished: info.order_published, deskUrl: `${siteUrl}/admin/#competitions/${c.id}` }));
           done.closed += sent; done.failed += failed;
+        }
+      }
+      // Entries have closed with people still on the waiting list: cancel pending offers and tell everyone, once, that a place did not come up.
+      {
+        let wids: string[] = await (await rpc("waitlist_close_pending", {})).json().catch(() => []);
+        wids = Array.isArray(wids) ? wids : [];
+        if (body.competition_id) wids = wids.filter((i) => i === body.competition_id);
+        for (const id of wids) {
+          const c = await comp(id); if (!c) continue;
+          const info = await (await rpc("waitlist_close_info", { c: id })).json().catch(() => null) as { people: { waiting_id: string; email: string; name: string; had_offer: boolean }[];
+            open_now: { name: string; date: string; closes?: string; url: string }[]; next_opening?: { name: string; slug: string; date: string; opens?: string } | null } | null;
+          if (!info || !Array.isArray(info.people) || !info.people.length) continue;
+          const abs = (u: string) => /^https?:\/\//i.test(u) ? u : `${siteUrl.replace(/\/$/, "")}${u}`;
+          const open = (info.open_now ?? []).slice(0, 6).map((o) => ({ name: o.name, date: dateText(o.date) ?? o.date, closes: o.closes ? dateText(o.closes) : undefined, link: abs(o.url) }));
+          const nx = info.next_opening ? { name: info.next_opening.name, date: dateText(info.next_opening.date) ?? info.next_opening.date, opens: info.next_opening.opens ? dateText(info.next_opening.opens) : undefined, link: `${siteUrl.replace(/\/$/, "")}/calendar` } : undefined;
+          const told: string[] = []; let failedN = 0, cancelled = 0;
+          for (const p of info.people) {
+            const ok = await send(p.email, `Entries have closed: ${c.name}`, waitlistClosedEmail({ name: p.name, competition: c.name, date: dateText(c.start_date), entriesEmail: copy, hadOffer: p.had_offer, open, next: nx, calendarUrl: `${siteUrl.replace(/\/$/, "")}/calendar` }));
+            if (ok) { told.push(p.waiting_id); if (p.had_offer) cancelled++; } else failedN++;
+          }
+          if (told.length) await rpc("waitlist_close_apply", { c: id, ids: told });       // only the people who were actually emailed; the rest are tried again next time
+          if (told.length || failedN) await send(copy, `Waiting list closed: ${c.name}`, waitlistClosedNotification({ competition: c.name, told: told.length, failed: failedN, offersCancelled: cancelled, deskUrl: `${siteUrl}/admin/#competitions/${id}/waiting` }));
+          done.waitlistClosed += told.length; done.failed += failedN;
         }
       }
       if (!body.competition_id) {

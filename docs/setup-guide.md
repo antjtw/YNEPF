@@ -463,3 +463,20 @@ An event on the calendar can take paid registrations through **one private link*
 **Test it once** before the real thing: set the fee to £1, register with your own details, check both emails arrive, then refund yourself from the tab and put the fee back to £50.
 
 **Good to know.** A wrong or old link shows "This link does not look right". **Make a new link** stops the old one working at once (people who have paid are not affected). An unfinished payment holds a place for 30 minutes. The same email address or membership number cannot register twice while a paid place stands. Dates of birth are stored for the entries team only and are never published.
+
+## Part 19: When entries close, the waiting list closes (automatic)
+
+When a competition's entries close (the closing date passes, or you close them by hand) and people are still on its waiting list, the site now:
+1. cancels any pending offers (the emailed link stops working);
+2. emails everyone who was waiting or holding an offer, once, to say a place did not come up this time. The email lists the competitions that are still open for entries and not full, and the next one to open;
+3. sends the entries inbox a short note ("Waiting list closed: 6 people told, 2 pending offers cancelled");
+4. keeps the list in the editor as a record (status *Not offered a place*), with no more offers made from it.
+
+Anyone who is midway through paying for an offered place is left to finish. If an email fails, that person is tried again on the next check. It also stops the old "your place has gone to the next person" email being sent after entries have closed.
+
+**To switch it on**
+1. Run `docs/waitlist-close-out.sql` in the SQL editor (safe to run twice), or re-run the all-in-one `supabase/entry-system.sql`, which includes it.
+2. Open the existing `waitlist` function and paste in the new `supabase/functions/waitlist/index.ts` over the old one. The other functions do not change.
+
+It runs on the same scheduled check that already sends offers and reminders, or straight away with **Check the list now** on the competition's Waiting list tab.
+

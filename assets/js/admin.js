@@ -2283,12 +2283,15 @@
       if (res[0].error) throw res[0].error;
       var all = res[0].data || [], left = res[1].error ? null : res[1].data, now = new Date();
       var active = all.filter(function (w) { return w.status === "waiting" || w.status === "offered"; });
+      // Once entries have closed the list is a record: nobody on it is offered a place. They are emailed once, and any pending offers are cancelled.
+      var shut = !!c.entries_closed_manually || (!!c.entry_closes && new Date(c.entry_closes) <= now);
+      var told = all.filter(function (w) { return w.status === "closed"; });
       all = active.concat(all.filter(function (w) { return active.indexOf(w) < 0; }));        // the queue first, then people who are no longer waiting
       function offerOf(w) { return (w.offers || []).filter(function (o) { return !o.outcome; }).sort(function (p, q) { return new Date(q.offered_at) - new Date(p.offered_at); })[0]; }
       function stateOf(w) {
         var o = offerOf(w);
         if (w.status === "offered" && o) return ["Offered until " + new Date(o.expires_at).toLocaleString("en-GB", { timeZone: Y.TZ, dateStyle: "medium", timeStyle: "short" }), "tag tag-open"];
-        return ({ waiting: ["Waiting", "tag tag-position"], entered: ["Entered", "tag tag-open"], lapsed: ["Did not take the place", "tag tag-full"], declined: ["Declined", "tag tag-full"], removed: ["Removed", "tag tag-full"], offered: ["Offered", "tag tag-open"] })[w.status] || [w.status, "tag"];
+        return ({ waiting: ["Waiting", "tag tag-position"], entered: ["Entered", "tag tag-open"], closed: ["Not offered a place (entries closed)", "tag tag-full"], lapsed: ["Did not take the place", "tag tag-full"], declined: ["Declined", "tag tag-full"], removed: ["Removed", "tag tag-full"], offered: ["Offered", "tag tag-open"] })[w.status] || [w.status, "tag"];
       }
       var checkBtn = btn("Check the list now", function () {
         checkBtn.disabled = true;
@@ -2296,12 +2299,14 @@
           var token = s.data && s.data.session && s.data.session.access_token;
           return fetch((window.YNEPF_CONFIG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/waitlist", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.YNEPF_CONFIG.supabaseAnonKey || "", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "run", competition_id: c.id }) });
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) throw new Error(b.error === "not_allowed" ? "You do not have permission to do that." : "The waiting list function did not answer. Check that it has been added in Supabase."); return b; }); })
-          .then(function (b) { toast("Done: " + b.offers + " offered, " + b.reminders + " reminders, " + b.expired + " ended" + (b.failed ? ", " + b.failed + " emails failed" : "") + "."); renderWaitingTab(view, c); })
+          .then(function (b) { toast("Done: " + b.offers + " offered, " + b.reminders + " reminders, " + b.expired + " ended" + (b.waitlistClosed ? ", " + b.waitlistClosed + " told the list has closed" : "") + (b.failed ? ", " + b.failed + " emails failed" : "") + "."); renderWaitingTab(view, c); })
           .catch(function (e) { toast(friendly(e), "error"); checkBtn.disabled = false; });
       }, "btn-secondary");
       view.replaceChildren(
-        el("div", { class: "actions", style: "margin-bottom:var(--space-3)" }, checkBtn),
-        el("p", { class: "panel-intro" }, "Opens by itself when the competition is full. When a place frees up, the next person is emailed a link and the place is held for them. " +
+        shut && !active.length ? null : el("div", { class: "actions", style: "margin-bottom:var(--space-3)" }, checkBtn),
+        shut ? el("p", { class: "panel-intro" }, "Entries have closed, so nobody on this list will be offered a place. Everyone who was still waiting was emailed to say a place did not come up this time, and any pending offers were cancelled. The list is kept here as a record. " +
+            (told.length ? told.length + (told.length === 1 ? " person was" : " people were") + " told." : "") + (active.length ? " " + active.length + (active.length === 1 ? " person has" : " people have") + " not been emailed yet. The next automatic check does it, or use Check the list now." : ""))
+          : el("p", { class: "panel-intro" }, "Opens by itself when the competition is full. When a place frees up, the next person is emailed a link and the place is held for them. " +
           (left === null ? "" : left + (left === 1 ? " place free" : " places free") + ", ") + active.length + " waiting."),
         all.length ? el("div", { class: "table-scroll" }, el("table", { class: "admin-table" },
           el("thead", null, el("tr", null, ["Place in queue", "Name", "Email", "Joined", "Status", "Actions"].map(function (h) { return el("th", { scope: "col" }, h); }))),
